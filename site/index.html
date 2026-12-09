@@ -4,30 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S1D Investigate: follow public money in India</title>
-<meta name="description" content="Firms, buyers, ban lists, electoral bonds, party donations and candidates, from public records of India.">
-<meta name="robots" content="noindex">
+<meta name="description" content="Private beta of s1d labs: firms, buyers, ban lists, electoral bonds, party donations and candidates, from public records of India.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="preload" href="sql-httpvfs/sql-wasm.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="db/config.json" as="fetch" crossorigin>
+<link rel="preload" href="db/keys.json" as="fetch" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
 <script>document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
 <style>
-  /* The look of The ECI Project and OpenProcure (S1D Labs brand): paper and night, navy ink, saffron marks. */
+  /* The look and motion of The ECI Project and labs.s1d.me (S1D Labs brand): paper and night, navy ink, saffron marks. */
   :root {
     --paper:#e2e3df; --sheet:#f0f0ec; --ink:#17181b; --ink-2:#4b4d54; --line:#c3c4be;
     --navy:#121641; --saffron:#FB8849; --saffron-d:#a84a12; --red:#9e3426; --blue:#2f5aa8;
     --hl-saff:rgba(251,136,73,.42);
     --head:Mukta,"Public Sans",system-ui,sans-serif; --sans:"Public Sans",system-ui,sans-serif;
     --type:"Courier Prime",ui-monospace,monospace; --deva:"Tiro Devanagari Hindi","Noto Serif Devanagari",serif;
-    --gut:max(20px,3.6vw); color-scheme:light;
+    --ease-out:cubic-bezier(.23,1,.32,1); --gut:max(20px,3.6vw); color-scheme:light;
   }
   [data-theme=night] {
     --paper:#15161c; --sheet:#1d1f26; --ink:#ece7da; --ink-2:#c2bdaf; --line:#3b3d46;
     --navy:#ffe2a0; --saffron-d:#ffa56b; --red:#f08a7a; --blue:#9bbcf5; --hl-saff:rgba(251,136,73,.5); color-scheme:dark;
   }
   [data-theme=night] .for-paper, [data-theme=paper] .for-night { display:none; }
+  [hidden] { display:none !important; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:400 16px/1.55 var(--sans); font-variant-numeric:tabular-nums; }
+  /* paper grain, as on labs.s1d.me */
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.07;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  [data-theme=night] body::before { opacity:.05; }
   a { color:var(--ink); text-decoration-color:var(--saffron); text-decoration-thickness:2px; text-underline-offset:3px; }
   a:hover { background:var(--hl-saff); }
   :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
@@ -38,21 +47,62 @@
   .logo { display:inline-flex; line-height:0; } .logo:hover { background:none; }
   .logo img { height:24px; width:auto; }
   .name { font:400 15px/1 var(--type); letter-spacing:.06em; color:var(--ink-2); text-decoration:none; }
-  .mode { margin-left:auto; display:flex; border:1.5px solid var(--ink); }
-  .mode button { all:unset; cursor:pointer; font:700 14px/1 var(--type); padding:7px 10px; }
+  .beta { font:700 12px/1 var(--type); padding:4px 6px; background:var(--saffron); color:#17181b; }
+  .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .mode { display:flex; border:1.5px solid var(--ink); }
+  .mode button, .tool { all:unset; cursor:pointer; font:700 14px/1 var(--type); padding:7px 10px; }
   .mode button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
-  .mode button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .tool { border:1.5px solid var(--ink); }
+  .tool:hover { background:var(--hl-saff); }
+  .mode button:focus-visible, .tool:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 
-  main { max-width:1080px; margin:0 auto; padding:28px var(--gut) 96px; }
+  main { position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:28px var(--gut) 96px; }
   .kicker { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:0 0 10px; font:400 14px/1.3 var(--type); color:var(--ink-2); }
   .kicker .hi { font:500 22px/1.2 var(--deva); color:var(--ink); }
-  .big { font:800 clamp(32px,4.4vw,56px)/1.06 var(--head); color:var(--navy); margin:0 0 16px; max-width:18ch; letter-spacing:-.01em; text-wrap:balance; }
-  .lede { max-width:62ch; color:var(--ink-2); margin:0 0 22px; }
+  .big { font:800 clamp(32px,4.4vw,56px)/1.06 var(--head); color:var(--navy); margin:0 0 16px; max-width:16ch; letter-spacing:-.01em; text-wrap:balance; }
+  .big .w { display:inline-block; animation:rise .7s var(--ease-out) both; animation-delay:calc(var(--i) * 55ms + 80ms); }
+  .lede { max-width:56ch; color:var(--ink-2); margin:0 0 22px; animation:fade .8s .45s both; }
   .counts { display:flex; flex-wrap:wrap; gap:18px 36px; margin:22px 0 8px; }
   .counts b { display:block; font:800 clamp(28px,3vw,40px)/1 var(--head); color:var(--navy); }
   .counts span { font-size:14px; color:var(--ink-2); }
 
-  form.search { display:grid; grid-template-columns:auto 1fr auto; gap:0; border:1.5px solid var(--ink); background:var(--sheet); margin:0 0 6px; }
+  /* hero: the record (a notice inviting tender) that comes apart into letters when you scroll */
+  .hero { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:40px; align-items:start; min-height:min(78vh,720px); }
+  .stage { position:relative; perspective:1200px; padding-top:8px; }
+  .record { --p:0; --tx:0deg; --ty:0deg; --fade:calc(100% - var(--p) * 130%); position:relative; padding:26px 26px 22px;
+    font:400 11.5px/1.55 var(--type); color:var(--ink);
+    transform:translateY(calc(var(--p) * -60px)) rotate(calc(-1.5deg + var(--p) * 3deg)) rotateX(var(--tx)) rotateY(var(--ty));
+    transition:transform .5s var(--ease-out); animation:drop .9s .2s var(--ease-out) both; }
+  /* the paper fades as the letters leave it */
+  .record::before { content:""; position:absolute; inset:0; background:var(--sheet); border:1px solid var(--line);
+    box-shadow:0 18px 40px -22px rgb(0 0 0 / .45); opacity:calc(1 - var(--p) * 1.3); }
+  .record .c { display:inline-block; transform:translate(calc(var(--dx) * var(--p) * 1px), calc(var(--dy) * var(--p) * 1px)) rotate(calc(var(--r) * var(--p) * 1deg)); position:relative; z-index:1; }
+  .record h4 { font:700 12.5px/1.4 var(--type); text-align:center; margin:0 0 2px; letter-spacing:.04em; }
+  .record .hi { font:400 13px/1.3 var(--deva); text-align:center; margin:0 0 10px; }
+  .record .no { text-align:right; margin:0 0 8px; }
+  .record p { margin:0 0 10px; }
+  .record table { width:100%; border-collapse:collapse; margin:0 0 12px; background:none; font-size:11px; }
+  .record td, .record th { border:1px solid color-mix(in srgb, var(--ink-2) var(--fade), transparent); padding:3px 5px; font:inherit; color:inherit; background:none; }
+  .record table { position:relative; z-index:1; }
+  .record td:nth-child(n+3), .record th:nth-child(n+3) { text-align:right; }
+  .record .sig { text-align:right; margin:14px 0 0; }
+  .record .stamp { position:absolute; left:26px; bottom:20px; width:86px; height:86px; border:2px solid var(--blue); border-radius:50%;
+    color:var(--blue); font:700 9px/1.2 var(--type); display:grid; place-items:center; text-align:center; padding:12px; opacity:.75;
+    border-color:color-mix(in srgb, var(--blue) var(--fade), transparent);
+    transform:rotate(-14deg); animation:stamp .5s 1.1s var(--ease-out) both; z-index:1; }
+  .record .spec { position:absolute; top:8px; left:10px; font:700 10px/1 var(--type); color:var(--ink-2); z-index:1; }
+
+  .gate { max-width:460px; }
+  .gate label { display:block; font:400 14px/1.3 var(--type); color:var(--ink-2); margin:0 0 6px; }
+  .gate .row { display:flex; border:1.5px solid var(--ink); background:var(--sheet); }
+  .gate input[type=password], .gate input[type=text] { flex:1; min-width:0; font:700 18px/1 var(--type); letter-spacing:.08em; padding:12px; border:0; background:none; color:inherit; }
+  .gate button { all:unset; cursor:pointer; font:700 15px/1 var(--type); padding:0 18px; background:var(--ink); color:var(--paper); }
+  .gate button:hover { background:var(--saffron); color:#17181b; }
+  .gate button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .gate .opt { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink-2); margin:10px 0 0; }
+  .gate .msg { min-height:1.4em; font:400 14px/1.4 var(--type); margin:10px 0 0; }
+
+  form.search { display:grid; grid-template-columns:auto 1fr auto; border:1.5px solid var(--ink); background:var(--sheet); margin:0 0 6px; }
   form.search select, form.search input { font:inherit; color:inherit; background:none; border:0; padding:11px 12px; min-width:0; }
   form.search select { border-right:1.5px solid var(--ink); font:700 15px/1 var(--type); }
   form.search select option { background:var(--sheet); }
@@ -68,16 +118,14 @@
   .facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px 24px; margin:18px 0; }
   .facts b { display:block; font:700 22px/1.15 var(--head); white-space:nowrap; }
   .facts span { font-size:13px; color:var(--ink-2); }
-  .sign { background:var(--sheet); border-left:5px solid var(--saffron); padding:10px 14px; margin:0 0 8px; }
+  .sign { background:var(--sheet); border-left:5px solid var(--saffron); padding:10px 14px; margin:0 0 8px; animation:rollin .45s var(--ease-out) both; animation-delay:calc(var(--i,0) * 40ms); }
   .sign b { font-family:var(--head); font-size:17px; }
   .note { font-size:14px; color:var(--ink-2); max-width:75ch; }
-  .tool { all:unset; cursor:pointer; font:700 14px/1 var(--type); padding:7px 10px; border:1.5px solid var(--ink); }
-  .tool:hover { background:var(--hl-saff); }
-  .tool:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
   .scroll { overflow-x:auto; }
   table { width:100%; border-collapse:collapse; font-size:14.5px; background:var(--sheet); }
   th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { font:700 13px/1.2 var(--type); color:var(--ink-2); white-space:nowrap; background:var(--paper); }
+  tbody tr.in { animation:rollin .4s var(--ease-out) both; animation-delay:calc(var(--i) * 28ms); }
   td.n, th.n { text-align:right; white-space:nowrap; } td.d { white-space:nowrap; }
   .sm { font-size:13px; color:var(--ink-2); }
   .tag { font:700 12px/1 var(--type); padding:3px 6px; border:1px solid var(--line); white-space:nowrap; }
@@ -86,6 +134,20 @@
   .scopes { columns:2 300px; gap:32px; padding-left:18px; max-width:900px; }
   .scopes li { margin-bottom:6px; break-inside:avoid; }
   footer { margin-top:56px; padding-top:14px; border-top:1px solid var(--line); font-size:13px; color:var(--ink-2); max-width:80ch; }
+
+  @keyframes rise { from { opacity:0; transform:translateY(.45em); } }
+  @keyframes fade { from { opacity:0; } }
+  @keyframes rollin { from { opacity:0; transform:translateY(8px); } }
+  @keyframes drop { from { opacity:0; transform:translateY(-24px) rotate(-4deg); } }
+  @keyframes stamp { from { opacity:0; transform:rotate(-30deg) scale(1.6); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+    .record { --p:0 !important; }
+  }
+  @media (max-width:760px) {
+    .hero { grid-template-columns:1fr; min-height:0; gap:24px; }
+    .stage { max-width:440px; }
+  }
   @media (max-width:560px) {
     .name { display:none; }
     form.search { grid-template-columns:1fr auto; }
@@ -101,12 +163,16 @@
     <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
   </a>
   <a class="name" href="./">S1D INVESTIGATE</a>
-  <div class="mode" role="group" aria-label="Colour mode">
-    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  <span class="beta">beta</span>
+  <div class="right">
+    <button class="tool" type="button" id="lock" hidden>Lock</button>
+    <div class="mode" role="group" aria-label="Colour mode">
+      <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+    </div>
   </div>
 </header>
 <main>
-  <form class="search" id="search" role="search">
+  <form class="search" id="search" role="search" hidden>
     <select id="mode" aria-label="What to search">
       <option value="f">Firms</option>
       <option value="b">Buyers</option>
@@ -118,9 +184,11 @@
     <input id="q" type="search" required minlength="3" maxlength="120" aria-label="Search words" autocomplete="off">
     <button type="submit">Search</button>
   </form>
-  <p class="status" id="status" role="status" aria-live="polite">Loading the database…</p>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
   <div id="view"></div>
-  <footer id="foot"></footer>
+  <footer id="foot">Private beta of s1d labs. The data on this site is encrypted. An access code unlocks it in your browser,
+    and the code never leaves your device. Firms and people in public roles only: no PAN, no address, no private person.
+    A sign is an indicator to check, not a finding.</footer>
 </main>
 
 <script src="sql-httpvfs/index.js"></script>
@@ -128,7 +196,9 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const view = $("#view"), status = $("#status");
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let db, META = {};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---- colour mode -------------------------------------------------------------------------------------------------
 function setMode(m) {
@@ -155,6 +225,7 @@ const portal = (s) => (s === "gem" ? "GeM" : s ? s.replace(/^gepnic-/, "").repla
 const elec = (e) => (e || "").replace(/(\d{4})/, " $1").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const sub = (t) => (t ? `<div class="sm">${esc(t)}</div>` : "");
 const join = (...p) => p.filter(Boolean).join(", ");
+const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
 
 // The matching rule of OpenProcure etl/bidders.py name_key (keep in step with it).
 const MS = /^\s*(m\s*\/\s*s|messrs)\b[\s.,:-]*/;
@@ -175,37 +246,186 @@ const searchWords = (name) => [...new Set(nameWords(name).filter((x) => x.length
 console.assert(nameKey("M/s. S.S. Construction Pvt. Ltd.") === "ssconstruction" && nameKey("N/A") === null, "nameKey");
 console.assert(elec("rajasthan2013") === "Rajasthan 2013", "elec");
 
-// ---- database ----------------------------------------------------------------------------------------------------
+// ---- access code and database ------------------------------------------------------------------------------------
+const CONF = fetch("db/config.json", { cache: "no-cache" }).then((r) => r.json());
+const KEYS = fetch("db/keys.json", { cache: "no-cache" }).then((r) => r.json());
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
+const normCode = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+async function unwrap(code) {   // the build key, or null for a wrong code (encrypt.py wraps it once per code)
+  const keys = await KEYS;
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normCode(code)), "PBKDF2", false, ["deriveKey"]);
+  const k = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(keys.salt), iterations: keys.iter },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  for (const e of keys.keys) {
+    const raw = b64(e);
+    try {
+      return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12), additionalData: new TextEncoder().encode("s1d-investigate") }, k, raw.slice(12)));
+    } catch { /* not this entry */ }
+  }
+  return null;
+}
+
 async function q(sql, params = []) {
   const res = await db.exec(sql, params);
   if (!res.length) return [];
   const { columns, values } = res[0];
   return values.map((v) => Object.fromEntries(columns.map((c, i) => [c, v[i]])));
 }
-async function open() {
-  const conf = await (await fetch("db/config.json", { cache: "no-cache" })).json();
-  const worker = await createDbWorker(
+
+async function openDb(key) {
+  const [conf, keys] = await Promise.all([CONF, KEYS]);
+  const worker = new URL("worker.js", location.href);
+  worker.hash = new URLSearchParams({ k: hex(key), n: keys.nonce, c: conf.serverChunkSize }).toString();   // the fragment is never sent
+  const w = await createDbWorker(
     [{ from: "inline", config: { ...conf, urlPrefix: new URL("db/" + conf.urlPrefix, location.href).href } }],
-    new URL("sql-httpvfs/sqlite.worker.js", location.href).href,
-    new URL("sql-httpvfs/sql-wasm.wasm", location.href).href,
+    worker.href, new URL("sql-httpvfs/sql-wasm.wasm", location.href).href,
     64 * 1024 * 1024);   // stop a query that would read more than 64 MB of the file
-  db = worker.db;
+  db = w.db;
   for (const r of await q("SELECT k, v FROM meta")) META[r.k] = r.v;
   ["single_base", "single_share", "single_min", "repeat_share", "repeat_min", "count_min"].forEach((k) => (META[k] = Number(META[k])));
   META.bad_status = (META.bad_status || "").split(",");
   $("#foot").innerHTML = `Data built on ${esc(META.built)}. Sources: tender portals (GePNIC, state portals, GeM), the MCA company
-    register, NCLT, contractor registers, PMGSY and MPLADS works, CAG, PSU and state ban lists, the World Bank, RBI, SEBI,
-    the SBI electoral bond disclosure, party contribution reports (Form 24A) and candidate affidavits (MyNeta).
-    Firms and people in public roles only: no PAN, no address, no private person. A sign is an indicator to check, not a finding.`;
+    register, company filings of GeM sellers, NCLT, contractor registers, PMGSY and MPLADS works, CAG, PSU and state ban lists,
+    PWD Delhi arbitrations, the World Bank, RBI, SEBI, the SBI electoral bond disclosure, party contribution reports (Form 24A)
+    and candidate affidavits (MyNeta). Firms and people in public roles only: no PAN, no address, no private person.
+    A sign is an indicator to check, not a finding. The data is encrypted; your code unlocks it in this browser only.`;
 }
 
-// ---- warning signs (the rules of OpenProcure app/bidders.py, plus register signs) --------------------------------
+function storedCode() { return sessionStorage.getItem("code") || localStorage.getItem("code"); }
+function forget() { sessionStorage.removeItem("code"); localStorage.removeItem("code"); }
+$("#lock").addEventListener("click", () => { forget(); location.href = "./"; });
+
+async function start() {
+  const code = storedCode();
+  if (code) {
+    status.textContent = "Unlocking…";
+    const key = await unwrap(code).catch(() => null);
+    if (key) {
+      try { await openDb(key); return ready(); } catch (e) { console.error(e); }
+    }
+    forget();   // a new build with other codes, or a withdrawn code
+    return gate("This device had a code that no longer opens the data. Enter your code again.");
+  }
+  gate();
+}
+function ready() {
+  status.textContent = "";
+  $("#search").hidden = false;
+  $("#lock").hidden = false;
+  route();
+}
+
+// ---- the record (hero): parallax, letters that come apart on scroll, tilt to the pointer ----------------------------
+const RECORD = `<div class="stage" aria-hidden="true"><div class="record" id="record">
+  <span class="spec">specimen</span>
+  <h4>NOTICE INVITING TENDER</h4><p class="hi">निविदा सूचना</p>
+  <p class="no">No. 14/EE/2026-27</p>
+  <p>Sealed percentage rate bids are invited from eligible contractors for the works below. Bid documents may be downloaded from the portal. Bids received after the last date and time shall not be considered.</p>
+  <table><tr><th>S.No</th><th>Name of work</th><th>Estimate</th><th>EMD</th></tr>
+    <tr><td>1</td><td>Repair of road</td><td>48,20,000</td><td>96,400</td></tr>
+    <tr><td>2</td><td>Drain, ward 7</td><td>12,75,500</td><td>25,510</td></tr>
+    <tr><td>3</td><td>School wall</td><td>9,40,000</td><td>18,800</td></tr>
+    <tr><td>4</td><td>Hand pumps</td><td>6,10,000</td><td>12,200</td></tr></table>
+  <p>The undersigned reserves the right to reject any or all bids without assigning any reason.</p>
+  <p class="sig">Executive Engineer<br>Division Office</p>
+  <div class="stamp"><span>OFFICE OF THE EXECUTIVE ENGINEER 2026</span></div>
+</div></div>`;
+let detach = null;
+function animateRecord() {
+  if (detach) detach();
+  const rec = $("#record");
+  if (!rec || REDUCED) return;
+  // every letter becomes a span with its own direction, so --p (0 to 1, from the scroll) can scatter them
+  const walk = document.createTreeWalker(rec, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walk.nextNode()) if (walk.currentNode.nodeValue.trim()) nodes.push(walk.currentNode);
+  const graphemes = (t) => (Intl.Segmenter ? [...new Intl.Segmenter("hi", { granularity: "grapheme" }).segment(t)].map((g) => g.segment) : [...t]);
+  for (const t of nodes) {
+    const frag = document.createDocumentFragment();
+    t.nodeValue.split(/(\s+)/).forEach((word) => {
+      if (!word.trim()) { frag.append(word); return; }
+      const w = document.createElement("span");   // a word stays on one line: the letter spans alone would break anywhere
+      w.style.whiteSpace = "nowrap";
+      for (const ch of graphemes(word)) {   // whole graphemes: a Devanagari letter with its vowel sign moves as one
+        const s = document.createElement("span");
+        s.className = "c"; s.textContent = ch;
+        s.style.cssText = `--dx:${(Math.random() - .5) * 520};--dy:${(Math.random() - .7) * 420};--r:${(Math.random() - .5) * 240}`;
+        w.append(s);
+      }
+      frag.append(w);
+    });
+    t.replaceWith(frag);
+  }
+  let raf = 0;
+  const onScroll = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => rec.style.setProperty("--p", Math.min(1, Math.max(0, scrollY / (innerHeight * .8))).toFixed(3)));
+  };
+  const onMove = (e) => {
+    const r = rec.getBoundingClientRect();
+    rec.style.setProperty("--ty", `${((e.clientX - r.left) / r.width - .5) * 8}deg`);
+    rec.style.setProperty("--tx", `${-((e.clientY - r.top) / r.height - .5) * 8}deg`);
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  if (matchMedia("(pointer: fine)").matches) addEventListener("pointermove", onMove, { passive: true });
+  detach = () => { removeEventListener("scroll", onScroll); removeEventListener("pointermove", onMove); detach = null; };
+}
+const words = (text) => text.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
+function countUp() {   // the odometer of The ECI Project: counts run up to the number once
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const end = Number(el.dataset.count), t0 = performance.now();
+    if (REDUCED) { el.textContent = num(end); return; }
+    const step = (t) => {
+      const x = Math.min(1, (t - t0) / 1400);
+      el.textContent = num(Math.round(end * (1 - Math.pow(1 - x, 3))));
+      if (x < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function gate(msg = "") {
+  status.textContent = "";
+  view.innerHTML = `<section class="hero">
+    <div>
+      ${kicker("सार्वजनिक धन की जाँच", "S1D Investigate · private beta")}
+      <h1 class="big">${words("Follow public money from the tender to the firm to the party.")}</h1>
+      <p class="lede">A research tool of s1d labs for lab members and partner newsrooms. The data is encrypted:
+        enter your access code to unlock it in this browser. Ask the s1d labs team for a code.</p>
+      <form class="gate" id="gate" autocomplete="off">
+        <label for="code">Access code</label>
+        <div class="row"><input id="code" type="password" required minlength="8" maxlength="40" spellcheck="false" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button type="submit">Unlock</button></div>
+        <label class="opt"><input id="remember" type="checkbox"> Remember this code on this device</label>
+        <p class="msg" id="gmsg" role="alert">${esc(msg)}</p>
+      </form>
+    </div>
+    ${RECORD}
+  </section>`;
+  animateRecord();
+  $("#gate").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = $("#code").value, m = $("#gmsg");
+    m.textContent = "Checking the code…";
+    const key = await unwrap(code).catch(() => null);
+    if (!key) { m.textContent = "This code does not open the data. Check it and try again."; return; }
+    m.textContent = "Unlocking the data…";
+    try { await openDb(key); } catch (err) { m.textContent = "The data did not load: " + (err.message || err); return; }
+    (($("#remember").checked) ? localStorage : sessionStorage).setItem("code", normCode(code));
+    ready();
+  });
+  $("#code").focus();
+}
+
+// ---- warning signs (the rules of OpenProcure app/bidders.py, plus register and money signs) ------------------------
 const sign = (title, text) => ({ title, text });
 const HIGH_TEXT = "25%";   // etl/bidders.py HIGH = 1.25
+const SMALL_CAPITAL = 1000, SMALL_MIN = 1e7, YOUNG_DAYS = 365;   // awards >= 1000 x paid-up capital and >= Rs 1 crore; first award within a year of incorporation
 const badStatus = (s) => !!s && META.bad_status.some((b) => s.toLowerCase().includes(b));
 const badContractor = (s) => /blacklist|debar|banned|suspend/i.test(s || "");
 function firmSigns(d) {
-  const { firm: f, buyers, co_bidders: pairs, companies, nclt, contractors, bans, bonds, donations, regulator } = d;
+  const { firm: f, buyers, co_bidders: pairs, companies, nclt, contractors, bans, bonds, donations, regulator, finance, arbitration } = d;
   const out = [], M = META, wins = f.wins || 0;
   for (const b of bans) out.push(sign("On a ban list", `${b.org || b.list} lists ${b.firm} as banned from ${b.ban_from || "?"} to ${b.ban_upto || "?"}${b.reason ? ": " + b.reason : ""}.`
     + (b.wins_during ? ` Awards to this name during the ban: ${num(b.wins_during)}${b.value_during ? ", " + inr(b.value_during) : ""}.` : "")));
@@ -217,6 +437,12 @@ function firmSigns(d) {
     out.push(sign("Repeat winner at a buyer", `It won ${num(b.fa)} of the ${num(b.awards)} awards of ${b.org}${b.unit ? ", " + b.unit : ""} (${pct(b.fa / b.awards)}).`));
   for (const p of pairs.slice(0, 3))
     out.push(sign("Frequent co-bidder", `It bid together with ${p.other_name || p.other} on ${num(p.n)} tenders. It won ${num(p.won)} of them, the other firm won ${num(p.other_won)}.`));
+  for (const x of finance) {
+    if (x.paidup > 0 && f.value >= SMALL_MIN && f.value / x.paidup >= SMALL_CAPITAL)
+      out.push(sign("Small company, large awards", `${x.name} has a paid-up capital of ${inr(x.paidup)}. The awards to this name total ${inr(f.value)}, ${num(Math.round(f.value / x.paidup))} times as much.`));
+    if (x.incorporated && f.first_on && days(x.incorporated, f.first_on) >= 0 && days(x.incorporated, f.first_on) < YOUNG_DAYS)
+      out.push(sign("Young company at its first award", `${x.name} was incorporated on ${x.incorporated}. Its first award came on ${f.first_on}, ${Math.round(days(x.incorporated, f.first_on))} days later.`));
+  }
   if (bonds.length) {
     const amt = bonds.reduce((s, b) => s + b.amount, 0), parties = [...new Set(bonds.map((b) => b.party).filter(Boolean))];
     out.push(sign("Bought electoral bonds", `A buyer of this name bought ${num(bonds.reduce((s, b) => s + b.n, 0))} bonds for ${inr(amt)}${parties.length ? ", cashed by " + parties.join(", ") : ""}.`));
@@ -232,6 +458,7 @@ function firmSigns(d) {
     out.push(sign("Contractor register status", `${c.list || "A contractor list"}${c.state ? " (" + c.state + ")" : ""} shows a firm of this name as "${c.status}".`));
   const regs = [...new Set(regulator.map((r) => r.regulator))];
   if (regs.length) out.push(sign("Regulator orders", `${num(regulator.length)} ${regs.join(" and ")} order${regulator.length > 1 ? "s" : ""} name a company of this name.`));
+  if (arbitration.length) out.push(sign("Arbitration with a buyer", `${num(arbitration.length)} PWD Delhi arbitration case${arbitration.length > 1 ? "s" : ""} name a claimant of this name.`));
   return out;
 }
 function buyerSigns(b, top) {
@@ -247,7 +474,7 @@ function buyerSigns(b, top) {
   return out;
 }
 const signsHtml = (signs) => `<h3>Warning signs</h3>` + (signs.length
-  ? signs.map((s) => `<div class="sign"><b>${esc(s.title)}.</b> ${esc(s.text)}</div>`).join("") +
+  ? signs.map((s, i) => `<div class="sign" style="--i:${Math.min(i, 12)}"><b>${esc(s.title)}.</b> ${esc(s.text)}</div>`).join("") +
     `<p class="note">A sign is an indicator for a closer look, not proof of wrongdoing. Matches across sources are by name: check each one.</p>`
   : `<p class="note">No sign from the rules on this record.</p>`);
 
@@ -256,7 +483,7 @@ function table(rows, cols) {
   if (!rows.length) return "";
   const cls = (c) => (c.n ? ' class="n"' : c.d ? ' class="d"' : "");
   return `<div class="scroll"><table><thead><tr>${cols.map((c) => `<th${c.n ? ' class="n"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map((r) => `<tr>${cols.map((c) => `<td${cls(c)}>${c.f(r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+    rows.map((r, i) => `<tr${i < 16 ? ` class="in" style="--i:${i}"` : ""}>${cols.map((c) => `<td${cls(c)}>${c.f(r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
 }
 const section = (title, body, note = "") => (body ? `<h3>${esc(title)}</h3>${note ? `<p class="note">${note}</p>` : ""}${body}` : "");
 const facts = (items) => `<div class="facts">${items.filter(Boolean).map(([v, k]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join("")}</div>`;
@@ -271,23 +498,28 @@ async function firmKeys(keys) {   // which of these name keys are tender firms (
 }
 const maybeFirm = (known, key, name) => (known.has(key) ? firmLink(key, name) : esc(name));
 
-// ---- firms -------------------------------------------------------------------------------------------------------
-async function wordSearch(text, fetchSql) {
-  // shortcut: the longest word drives the search (its 300 biggest rows), the other words filter the names;
-  // a row outside those 300 is missed for a common word. Upgrade: an FTS5 table, if the file may grow.
-  const words = searchWords(text);
-  if (!words.length) return [];
-  const drive = [...words].sort((a, b) => b.length - a.length)[0], rest = words.filter((w) => w !== drive);
-  const rows = await q(fetchSql, [drive]);
-  return rows.filter((r) => rest.every((w) => r.name.toLowerCase().includes(w)));
+// ---- word search: every word must match; the last one may be the start of a word (still typing) --------------------
+function wordFilter(table, col, words) {
+  // The longest word reads its index range; each other word is a key list from its own range (contiguous reads only).
+  const conds = words.map((w, i) => (i === words.length - 1 ? ["word >= ? AND word < ?", [w, w + "￿"]] : ["word = ?", [w]]));
+  conds.sort((a, b) => b[1][0].length - a[1][0].length);
+  const [first, ...rest] = conds;
+  return [`SELECT ${col} FROM ${table} WHERE ${first[0]}` + rest.map((c) => ` AND ${col} IN (SELECT ${col} FROM ${table} WHERE ${c[0]})`).join(""),
+          [...first[1], ...rest.flatMap((c) => c[1])]];
 }
+
+// ---- firms -------------------------------------------------------------------------------------------------------
 async function firmSearch(text) {
-  const key = nameKey(text);
+  const key = nameKey(text), ws = searchWords(text);
   let rows = key ? await q("SELECT * FROM firms WHERE key = ?", [key]) : [];
-  rows = rows.concat((await wordSearch(text, `SELECT f.* FROM (SELECT key FROM firm_words WHERE word = ? ORDER BY score DESC LIMIT 300) w
-    JOIN firms f USING (key)`)).filter((f) => f.key !== key));
+  if (ws.length) {
+    const [sql, args] = wordFilter("firm_words", "key", ws);
+    rows = rows.concat((await q(`SELECT f.* FROM (SELECT key, max(score) AS s FROM (${sql.replace("SELECT key", "SELECT key, score")})
+      GROUP BY key ORDER BY s DESC LIMIT 60) w JOIN firms f USING (key) ORDER BY w.s DESC`, args)).filter((f) => f.key !== key));
+  }
+  current = { firms: rows };
   status.textContent = rows.length ? `${rows.length} firm${rows.length > 1 ? "s" : ""} for "${text}". Biggest first.` : `No firm matches "${text}". Try one distinct word of the name.`;
-  view.innerHTML = table(rows.slice(0, 100), [
+  view.innerHTML = table(rows, [
     { h: "Firm", f: (r) => firmLink(r.key, r.name) },
     { h: "Awards", n: 1, f: (r) => num(r.wins) },
     { h: "Value", n: 1, f: (r) => inr(r.value) },
@@ -300,7 +532,7 @@ async function firm(key) {
   const [f] = await q("SELECT * FROM firms WHERE key = ?", [key]);
   if (!f) { status.textContent = "No firm with this key."; view.innerHTML = ""; return; }
   const by = (sql) => q(sql, [key]);
-  const [names, buyers, pairs, awards, companies, contractors, roads, mplads, bans, bonds, donations, wbank, regulator] = await Promise.all([
+  const [names, buyers, pairs, awards, companies, contractors, roads, mplads, bans, bonds, donations, wbank, regulator, arbitration] = await Promise.all([
     by("SELECT name FROM firm_names WHERE key = ?"),
     by(`SELECT b.*, fb.awards AS fa, fb.value AS fv FROM firm_buyers fb JOIN buyers b ON b.id = fb.buyer WHERE fb.key = ?`),
     by("SELECT * FROM cobids WHERE key = ? ORDER BY rank"),
@@ -314,12 +546,17 @@ async function firm(key) {
     by("SELECT * FROM donations WHERE key = ? ORDER BY fy DESC"),
     by("SELECT * FROM wbank WHERE key = ? ORDER BY signed DESC"),
     by("SELECT * FROM regulator WHERE key = ? ORDER BY day DESC"),
+    by("SELECT * FROM arbitration WHERE key = ? ORDER BY award_date DESC"),
   ]);
   buyers.sort((a, b) => b.fa - a.fa || b.fv - a.fv);
   const cins = companies.map((c) => c.cin);
-  const nclt = cins.length ? await q(`SELECT * FROM nclt WHERE cin IN ${inList(cins)} ORDER BY last_day DESC`, cins) : [];
-  current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies, nclt, contractors,
-    road_works: roads, mplads_works: mplads, bans, bonds, donations, world_bank_contracts: wbank, regulator };
+  const [nclt, fin] = cins.length ? await Promise.all([
+    q(`SELECT * FROM nclt WHERE cin IN ${inList(cins)} ORDER BY last_day DESC`, cins),
+    q(`SELECT * FROM finance WHERE cin IN ${inList(cins)}`, cins)]) : [[], []];
+  const cname = Object.fromEntries(companies.map((c) => [c.cin, c.name]));
+  const finance = fin.map((x) => ({ ...x, name: cname[x.cin] }));
+  current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies, finance, nclt, contractors,
+    road_works: roads, mplads_works: mplads, bans, bonds, donations, world_bank_contracts: wbank, regulator, arbitration };
   current.signs = firmSigns(current);
   status.textContent = "";
   document.title = `${f.name}: S1D Investigate`;
@@ -362,6 +599,19 @@ async function firm(key) {
       { h: "Estimate", n: 1, f: (r) => inr(r.estimate) },
       { h: "Award", n: 1, f: (r) => inr(r.value) },
     ]), "The five newest, not GeM. The full list is in OpenProcure.")}
+    ${section("Company register (MCA)", table(companies, [
+      { h: "Company", f: (r) => esc(r.name) + sub(r.cin) },
+      { h: "Status", f: (r) => `<span class="tag${badStatus(r.status) ? " bad" : ""}">${esc(r.status || "–")}</span>` },
+      { h: "Match", f: (r) => esc(r.strength || "candidate") },
+    ]))}
+    ${section("Company finances", table(finance, [
+      { h: "Company", f: (r) => esc(r.name || r.cin) + sub(r.incorporated ? "incorporated " + r.incorporated : "") },
+      { h: "Paid-up capital", n: 1, f: (r) => inr(r.paidup) },
+      { h: "Revenue", f: (r) => esc(r.revenue || "–") },
+      { h: "Net worth", f: (r) => esc(r.networth || "–") },
+      { h: "Open charges", n: 1, f: (r) => num(r.charges) },
+      { h: "Last filing", d: 1, f: (r) => esc(r.last_filing || "–") },
+    ]), "From the MCA filings that Infyner shows for GeM sellers. Revenue and net worth come in bands.")}
     ${section("Electoral bonds", table(bonds, [
       { h: "Buyer", f: (r) => esc(r.name) },
       { h: "Cashed by", f: (r) => partyLink(r.party) },
@@ -375,11 +625,6 @@ async function firm(key) {
       { h: "Year", d: 1, f: (r) => esc(r.fy || "–") },
       { h: "Value", n: 1, f: (r) => inr(r.amount) },
     ]), "Donations over ₹20,000 that parties report. Organisations only.")}
-    ${section("Company register (MCA)", table(companies, [
-      { h: "Company", f: (r) => esc(r.name) + sub(r.cin) },
-      { h: "Status", f: (r) => `<span class="tag${badStatus(r.status) ? " bad" : ""}">${esc(r.status || "–")}</span>` },
-      { h: "Match", f: (r) => esc(r.strength || "candidate") },
-    ]))}
     ${section("Insolvency tribunal (NCLT)", table(nclt, [
       { h: "Company", f: (r) => esc(r.name) },
       { h: "Role", f: (r) => esc(r.role || "–") },
@@ -393,6 +638,12 @@ async function firm(key) {
       { h: "Order", f: (r) => (r.url ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.title)}</a>` : esc(r.title)) + sub(r.regulator) },
       { h: "Penalty", n: 1, f: (r) => inr(r.amount) },
     ]), "RBI penalties by entity name. SEBI orders by the company in the words \"in the matter of\".")}
+    ${section("Arbitration (PWD Delhi)", table(arbitration, [
+      { h: "Case", f: (r) => esc(r.title || r.claimant) + sub(r.division) },
+      { h: "Award", n: 1, f: (r) => inr(r.amount) },
+      { h: "Award date", d: 1, f: (r) => esc(r.award_date || "–") },
+      { h: "Status", f: (r) => esc(r.status || "–") },
+    ]), "Contract disputes that a contractor took to arbitration. Matched by the claimant name.")}
     ${section("Contractor registers", table(contractors, [
       { h: "Name", f: (r) => esc(r.name) },
       { h: "List", f: (r) => esc(join(r.list, r.class)) },
@@ -423,9 +674,11 @@ async function firm(key) {
 // ---- buyers ------------------------------------------------------------------------------------------------------
 const GENERIC = new Set(["india", "indian", "national", "authority", "limited", "corporation", "department", "government",
   "state", "office", "board", "division", "circle", "public", "development", "head", "headquarters", "ministry", "council"]);
+const likeArg = (text) => "%" + text.trim().replace(/[%_]/g, "") + "%";
 async function buyerSearch(text) {
-  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const like = likeArg(text);
   const rows = await q(`SELECT * FROM buyers WHERE org LIKE ? OR unit LIKE ? ORDER BY awards DESC LIMIT 100`, [like, like]);
+  current = { buyers: rows };
   status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} buyers for "${text}". Most awards first.` : `No buyer matches "${text}".`;
   view.innerHTML = table(rows, [
     { h: "Buyer", f: (r) => link({ b: r.id }, r.org) + sub(r.unit) },
@@ -482,19 +735,24 @@ const candCols = (showSeat) => [
   { h: "Criminal cases", n: 1, f: (r) => num(r.cases) },
 ].filter(Boolean);
 async function candSearch(text) {
-  const rows = await wordSearch(text, `SELECT c.* FROM (SELECT id FROM cand_words WHERE word = ? LIMIT 300) w JOIN candidates c USING (id)`);
-  rows.sort((a, b) => b.won - a.won || (b.assets || 0) - (a.assets || 0));
+  const ws = searchWords(text);
+  let rows = [];
+  if (ws.length) {
+    const [sql, args] = wordFilter("cand_words", "id", ws);
+    rows = await q(`SELECT * FROM candidates WHERE id IN (${sql} LIMIT 400) ORDER BY won DESC, assets DESC LIMIT 100`, args);
+  }
   current = { candidates: rows };
-  status.textContent = rows.length ? `${rows.length} candidacies for "${text}". Winners first.` : `No candidate matches "${text}".`;
-  view.innerHTML = table(rows.slice(0, 100), candCols(true)) +
+  status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} candidacies for "${text}". Winners first.` : `No candidate matches "${text}".`;
+  view.innerHTML = table(rows, candCols(true)) +
     (rows.length ? `<p class="note">One row per election. The same name in two rows can be two people.</p>` : "");
 }
 async function candidate(id) {
   const [c] = await q("SELECT * FROM candidates WHERE id = ?", [Number(id)]);
   if (!c) { status.textContent = "No candidate with this number."; view.innerHTML = ""; return; }
-  const ws = searchWords(c.name).sort((a, b) => b.length - a.length);
-  const same = ws.length ? (await q(`SELECT c.* FROM cand_words w JOIN candidates c USING (id) WHERE w.word = ? AND c.id <> ?`, [ws[0], c.id]))
-    .filter((r) => r.name.toLowerCase() === c.name.toLowerCase()) : [];
+  const ws = searchWords(c.name);
+  const [sql, args] = ws.length ? wordFilter("cand_words", "id", ws) : ["SELECT NULL", []];
+  const same = (await q(`SELECT * FROM candidates WHERE id IN (${sql}) AND id <> ?`, [...args, c.id]))
+    .filter((r) => r.name.toLowerCase() === c.name.toLowerCase());
   current = { candidate: c, same_name: same };
   status.textContent = "";
   document.title = `${c.name}: S1D Investigate`;
@@ -521,7 +779,7 @@ async function seat(key) {
 
 // ---- parties: electoral bonds and donations ----------------------------------------------------------------------
 async function partySearch(text) {
-  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const like = likeArg(text);
   const rows = await q(`SELECT party, sum(bonds) AS bonds, sum(donations) AS donations FROM (
       SELECT party, sum(amount) AS bonds, 0 AS donations FROM bonds WHERE party LIKE ? GROUP BY party
       UNION ALL SELECT party, 0, sum(amount) FROM donations WHERE party LIKE ? GROUP BY party)
@@ -570,7 +828,7 @@ async function party(name) {
 
 // ---- ban lists and CAG -------------------------------------------------------------------------------------------
 async function banSearch(text) {
-  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const like = likeArg(text);
   const rows = await q(`SELECT * FROM bans WHERE firm LIKE ? OR org LIKE ? OR list LIKE ? ORDER BY ban_from DESC LIMIT 200`, [like, like, like]);
   const known = await firmKeys(rows.map((r) => r.key));
   current = { bans: rows };
@@ -597,7 +855,7 @@ async function cagSearch(text) {
   const w = text.toLowerCase().split(/\s+/).filter((x) => x.length >= 3).slice(0, 4);
   if (!w.length) { status.textContent = "Type a word of 3 letters or more."; return; }
   const rows = await q(`SELECT * FROM cag WHERE ${w.map(() => "title LIKE ?").join(" AND ")} ORDER BY title LIMIT 100`, w.map((x) => `%${x}%`));
-  current = null;
+  current = { cag_reports: rows };
   status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} CAG reports for "${text}".` : `No CAG report title has these words.`;
   view.innerHTML = cagTable(rows);
 }
@@ -607,27 +865,33 @@ function intro() {
   current = null;
   status.textContent = "";
   document.title = "S1D Investigate: follow public money in India";
-  const c = (k) => (META[k] ? num(Number(META[k])) : null);
   view.innerHTML = `
-    ${kicker("सार्वजनिक धन की जाँच", "S1D Investigate · s1d labs")}
-    <h1 class="big">Follow public money from the tender to the firm to the party.</h1>
-    <p class="lede">One search joins the records that India publishes in many places: who won the contract, who else bid,
-      which list banned the firm, which party cashed its electoral bonds, and what the candidates declared.</p>
-    <div class="counts">
-      ${[["n_firms", "firms that bid or won"], ["n_buyers", "government buyers"], ["n_bans", "ban list entries"], ["n_candidates", "candidacies"]]
-        .filter(([k]) => c(k)).map(([k, t]) => `<div><b>${c(k)}</b><span>${t}</span></div>`).join("")}
-    </div>
+    <section class="hero">
+      <div>
+        ${kicker("सार्वजनिक धन की जाँच", "S1D Investigate · private beta")}
+        <h1 class="big">${words("Follow public money from the tender to the firm to the party.")}</h1>
+        <p class="lede">One search joins the records that India publishes in many places: who won the contract, who else bid,
+          which list banned the firm, which party cashed its electoral bonds, and what the candidates declared.</p>
+        <div class="counts">
+          ${[["n_firms", "firms that bid or won"], ["n_buyers", "government buyers"], ["n_bans", "ban list entries"], ["n_candidates", "candidacies"]]
+            .filter(([k]) => META[k]).map(([k, t]) => `<div><b data-count="${Number(META[k])}">0</b><span>${t}</span></div>`).join("")}
+        </div>
+      </div>
+      ${RECORD}
+    </section>
     <h3>What each search finds</h3>
     <ul class="scopes">
-      <li><b>Firms:</b> awards, buyers, co-bidders, ban lists, electoral bonds, party donations, company status, NCLT, RBI and SEBI orders, World Bank contracts, contractor registers, road and MPLADS works.</li>
+      <li><b>Firms:</b> awards, buyers, co-bidders, ban lists, company status and finances, electoral bonds, party donations, NCLT, RBI and SEBI orders, arbitration, World Bank contracts, contractor registers, road and MPLADS works.</li>
       <li><b>Buyers:</b> awards, one-bid awards, the firms that win, other offices, CAG audits.</li>
       <li><b>Candidates:</b> the assets, liabilities and criminal cases that each candidate declared, and every candidate of a seat.</li>
       <li><b>Parties:</b> the companies that bought the bonds it cashed and the organisations that donated, with the ones that also won tenders.</li>
       <li><b>Ban lists:</b> PSU, state medical corporation and World Bank debarments, with awards during the ban.</li>
       <li><b>CAG reports:</b> audit reports by title words.</li>
     </ul>
-    <p class="note">The data is one file on this site. Your browser reads only the parts it needs. Sources are matched by name,
-      so each link is a candidate to check.</p>`;
+    <p class="note">The data is one encrypted file on this site. Your browser reads and decrypts only the parts it needs,
+      and keeps them for the next visit. Sources are matched by name, so each link is a candidate to check.</p>`;
+  animateRecord();
+  countUp();
 }
 
 // ---- routing -----------------------------------------------------------------------------------------------------
@@ -638,6 +902,8 @@ $("#mode").addEventListener("change", (e) => ($("#q").placeholder = placeholders
 $("#q").placeholder = placeholders.f;
 
 async function route() {
+  if (!db) return;
+  if (detach) detach();
   const p = new URLSearchParams(location.search);
   window.scrollTo(0, 0);
   try {
@@ -650,6 +916,7 @@ async function route() {
       const mode = search[p.get("m")] ? p.get("m") : "f", text = p.get("q");
       $("#mode").value = mode; $("#q").value = text; $("#q").placeholder = placeholders[mode];
       status.textContent = "Searching…";
+      view.innerHTML = "";
       await search[mode](text);
     } else intro();
   } catch (e) {
@@ -673,8 +940,7 @@ document.addEventListener("click", (e) => {
 });
 window.addEventListener("popstate", route);
 
-open().then(() => { status.textContent = ""; route(); })
-  .catch((e) => { status.innerHTML = `<span class="err">The database did not load: ${esc(e.message || e)}.</span>`; });
+start().catch((e) => { status.innerHTML = `<span class="err">The page did not start: ${esc(e.message || e)}.</span>`; });
 </script>
 </body>
 </html>

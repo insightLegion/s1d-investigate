@@ -110,6 +110,9 @@ def main(out_dir):
       CREATE TABLE candidates (id INTEGER PRIMARY KEY, election TEXT, name TEXT, party TEXT, seat TEXT, won INT,
         assets REAL, liabilities REAL, cases INT, education TEXT);
       CREATE TABLE cand_words (word TEXT, id INT, PRIMARY KEY (word, id)) WITHOUT ROWID;
+      CREATE TABLE finance (cin TEXT PRIMARY KEY, paidup REAL, revenue TEXT, networth TEXT, employees TEXT, charges INT,
+        last_filing TEXT, incorporated TEXT) WITHOUT ROWID;
+      CREATE TABLE arbitration (key TEXT, claimant TEXT, title TEXT, amount REAL, award_date TEXT, status TEXT, division TEXT);
     """)
     ws, mcp, hub = connect("ws_trideep"), connect("mcp"), connect("scrape_hub")
 
@@ -285,6 +288,25 @@ def main(out_dir):
             SELECT title, 'SEBI', date, title, NULL, coalesce(pdf_url, url) FROM projects.{proj}"""),
             lambda r: [name_key(m[1])] if (m := matter.search(r[0] or "")) else [])))
 
+    # company finances of the linked companies (Infyner pages of GeM sellers: MCA filings in bands), and PWD Delhi arbitrations
+    def rupees(t):   # '24.40 cr' / '1.00 Lakh' -> rupees
+        m = re.match(r"([\d.,]+)\s*(cr|lakh)", (t or "").strip(), re.I)
+        return float(m[1].replace(",", "")) * (1e7 if m[2].lower() == "cr" else 1e5) if m else None
+    assert rupees("24.40 cr") == 2.44e8 and rupees("1.00 Lakh") == 1e5 and rupees("-") is None
+    inc = re.compile(r"\bon (\d{1,2} [A-Z][a-z]+ \d{4})")
+    fin = []
+    for cin, paid, rev, net, emp, ch, filing, about in stream(hub, """
+            SELECT cin, paidup, revenue, networth, employees, open_charges, last_filing, about FROM projects.infyner_gem_sellers"""):
+        if cin in cins:
+            m = inc.search(about or "")
+            fin.append((cin, rupees(paid), None if rev == "-" else rev, None if net == "-" else net, None if emp == "-" else emp,
+                        int(ch) if (ch or "").isdigit() else None, filing, iso(m[1], ("%d %B %Y",)) if m else None))
+    db.executemany("INSERT OR IGNORE INTO finance VALUES (?,?,?,?,?,?,?,?)", fin)
+    arb = list(per_firm(stream(hub, """SELECT claimants, claimants, case_title, award_amount, award_date, current_status, division
+                                      FROM projects.pwd_delhi_arbitration WHERE claimants <> ''"""), lambda r: [name_key(r[0])]))
+    db.executemany("INSERT INTO arbitration VALUES (?,?,?,?,?,?,?)", arb)
+    print(f"company finances {len(fin):,}, arbitrations {len(arb):,}", flush=True)
+
     # candidates (MyNeta affidavit summaries: public disclosures of people who stood for election)
     won = {(e, i) for e, i in stream(hub, "SELECT election, candidate_id FROM projects.myneta_candidates WHERE kind = 'winner'")}
     seen, cands, cw = set(), [], []
@@ -309,6 +331,7 @@ def main(out_dir):
       CREATE INDEX donations_party ON donations (party COLLATE NOCASE);
       CREATE INDEX wbank_key ON wbank (key);
       CREATE INDEX regulator_key ON regulator (key);
+      CREATE INDEX arbitration_key ON arbitration (key);
       CREATE INDEX candidates_seat ON candidates (election, seat);
       CREATE INDEX buyers_org ON buyers (org);
       CREATE INDEX nclt_cin ON nclt (cin);

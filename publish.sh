@@ -1,18 +1,18 @@
 #!/bin/sh
-# Publish the console and investigate.db to GitHub Pages: the db split in 32 MB parts (Pages: 100 MB a file, 1 GB a site),
-# site/ copied beside it, one orphan commit force-pushed to gh-pages, so the repo keeps no old copies.
+# Publish the console and an ENCRYPTED investigate.db to GitHub Pages. encrypt.py writes 32 MB ciphertext parts
+# (Pages: 100 MB a file, 1 GB a site) and keys.json, where the data key is wrapped once per access code in
+# ~/.config/s1d/investigate-codes. One orphan commit is force-pushed to gh-pages, so the repo keeps no old copies.
 #   ./publish.sh /path/to/investigate.db [owner/repo]
 set -eu
 DB=${1:?usage: publish.sh investigate.db [owner/repo]}
-REPO=${2:-insightLegion/s1d-investigate-data}
-CHUNK=$((32 * 1024 * 1024))
+REPO=${2:-insightLegion/s1d-investigate-beta}
+HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-cp -r "$(dirname "$0")/site/." "$OUT"
-mkdir "$OUT/db"
-split -b "$CHUNK" -d -a 3 "$DB" "$OUT/db/db."
-printf '{"serverMode":"chunked","requestChunkSize":%s,"databaseLengthBytes":%s,"serverChunkSize":%s,"urlPrefix":"db.","suffixLength":3,"cacheBust":"%s"}\n' \
-  "$(sqlite3 "$DB" 'PRAGMA page_size')" "$(stat -c%s "$DB")" "$CHUNK" "$(date +%s)" > "$OUT/db/config.json"
+cp -r "$HERE/site/." "$OUT"
+python3 "$HERE/encrypt.py" "$DB" "$OUT/db"
+# never publish the plain database: the first part must not start with the SQLite header
+if head -c 15 "$OUT/db/db.000" | grep -q "SQLite format"; then echo "db.000 is not encrypted" >&2; exit 1; fi
 du -sh "$OUT"
 cd "$OUT"
 git init -q -b gh-pages
