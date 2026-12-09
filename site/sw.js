@@ -10,7 +10,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || url.searchParams.has("warm")) return;   // warm-up reads must reach the CDN every visit
   if (url.origin === location.origin && /\/db\/db\.\d+$/.test(url.pathname)) return e.respondWith(part(req, url));
   if (url.pathname.endsWith(".wasm") || /(^|\.)(gstatic|googleapis)\.com$/.test(url.hostname)) return e.respondWith(cacheFirst(req));
   if (url.origin === location.origin) e.respondWith(networkFirst(req));

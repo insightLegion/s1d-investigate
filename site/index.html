@@ -140,6 +140,37 @@
   @keyframes rollin { from { opacity:0; transform:translateY(8px); } }
   @keyframes drop { from { opacity:0; transform:translateY(-24px) rotate(-4deg); } }
   @keyframes stamp { from { opacity:0; transform:rotate(-30deg) scale(1.6); } }
+  /* unlock: the s1d mark of labs.s1d.me (the chakra spins, saffron and green attach, the cover lifts) */
+  .boot { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; background:var(--paper); color:var(--navy); transition:opacity .55s ease; }
+  .boot[hidden] { display:none; }
+  .boot.out { opacity:0; }
+  .boot-logo { width:min(34vw,150px); transition:transform .55s cubic-bezier(.4,0,.2,1); }
+  .boot.out .boot-logo { transform:translateY(-10px) scale(.98); }
+  .boot-logo svg { display:block; width:100%; height:auto; overflow:visible; }
+  .boot .o, .boot .gr { opacity:0; }
+  .boot .c { transform-origin:1294px 1002px; transform-box:view-box; }
+  .boot p { position:absolute; left:0; right:0; bottom:22vh; margin:0; text-align:center; font:400 14px/1 var(--type); letter-spacing:.06em; color:var(--ink-2); }
+
+  /* page loads: the seal of labs.s1d.me, with letters drawn in from the records around it */
+  .seal { display:grid; justify-items:center; padding:2vh 0 4vh; color:var(--navy); --px:0; --py:0; animation:fade .4s both; }
+  .seal svg { width:min(820px,100%); height:auto; overflow:visible; }
+  .seal p { margin:4px 0 0; font:400 14px/1 var(--type); letter-spacing:.06em; color:var(--ink-2); }
+  .seal .ring { font:700 15px/1 var(--type); letter-spacing:.12em; fill:var(--saffron-d); }
+  .seal .spin { transform-box:view-box; transform-origin:0 0; animation:turn 60s linear infinite; }
+  .seal .back { animation-direction:reverse; animation-duration:90s; }
+  .seal .chakra { animation-duration:6s; }
+  .seal .tiles { animation-duration:40s; }
+  .seal .tiles rect { fill:var(--saffron); opacity:.75; }
+  .seal .tiles text { font:700 13px/1 var(--type); fill:#17181b; }
+  .seal .far { transform:translate(calc(var(--px) * 18px), calc(var(--py) * 18px)); transition:transform .4s var(--ease-out); }
+  .seal .near { transform:translate(calc(var(--px) * 6px), calc(var(--py) * 6px)); transition:transform .4s var(--ease-out); }
+  .seal .cl { font:400 13px/1 var(--type); fill:var(--ink-2); }
+  .seal .cl g { transform-box:view-box; transform-origin:0 0; animation:pull 3.2s cubic-bezier(.55,0,.75,.4) infinite; animation-delay:calc(var(--d) * -533ms); }
+  .seal .cl line { stroke:var(--ink-2); stroke-width:1.2; stroke-dasharray:2 7; opacity:.6; animation:flow 1s linear infinite; }
+  @keyframes turn { to { transform:rotate(360deg); } }
+  @keyframes pull { 0% { opacity:0; transform:scale(1.08); } 18% { opacity:.9; } 70% { opacity:.75; } 100% { opacity:0; transform:scale(.64); } }
+  @keyframes flow { to { stroke-dashoffset:-9; } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important; }
     .record { --p:0 !important; }
@@ -149,6 +180,7 @@
     .stage { max-width:440px; }
   }
   @media (max-width:560px) {
+    .seal { overflow:hidden; } .seal svg { width:170%; }
     .name { display:none; }
     form.search { grid-template-columns:1fr auto; }
     form.search select { grid-column:1 / -1; border-right:0; border-bottom:1.5px solid var(--ink); }
@@ -157,6 +189,11 @@
 </style>
 </head>
 <body>
+<!-- the s1d mark of labs.s1d.me: shown while the data unlocks -->
+<div class="boot" id="boot" aria-hidden="true" hidden><div class="boot-logo"><svg viewBox="274 70 2040 1860" xmlns="http://www.w3.org/2000/svg">
+<g class="o"><path fill="#FB8849" transform="translate(380 80) scale(2)" d="M 839.6 5 L 721.7 5.5 698.9 112 C 686.3 170.6, 673.8 229.3, 671 242.5 C 668.2 255.7, 665.7 267.3, 665.4 268.4 C 665 269.4, 665.2 270.1, 665.8 269.9 C 667 269.4, 704.7 235.4, 779.5 167.5 C 791 157, 834.2 117.9, 875.5 80.6 C 953.7 9.8, 958.7 5.2, 958 4.8 C 957.7 4.6, 904.4 4.7, 839.6 5 M 372 5.7 C 341.4 10.3, 319.4 18.3, 297.5 32.7 C 283 42.2, 279.7 45.4, 190 133 C 143 178.9, 93.5 227.2, 80 240.4 C 50.9 268.8, 43 277.3, 34.5 290.1 C 28.6 298.8, 18 318.1, 18 320.2 C 18 320.6, 95.8 321, 190.9 321 L 363.7 321 366.5 313.2 C 383.4 265.2, 434.6 209.9, 489 180.7 C 506.1 171.6, 512.9 169.1, 583.8 145.9 C 621 133.8, 652 123.3, 652.7 122.6 C 653.3 122, 659.1 97, 665.5 67 C 671.9 37, 677.5 10.8, 678 8.8 L 678.8 5 526.6 5.1 C 443 5.2, 373.4 5.4, 372 5.7 M 5.4 371.8 C -1.6 455.7, 51.5 531.1, 133.5 553.5 C 152.2 558.6, 159.4 559, 239 559 L 312.5 559 314.8 547.8 C 316.1 541.6, 320 522.8, 323.6 506 C 337.7 439.9, 340.1 428.4, 346.4 398.5 C 350.1 381.4, 353.2 366.5, 353.5 365.2 L 354 363 180.1 363 L 6.2 363 5.4 371.8"/></g><g class="gr"><path fill="#437248" transform="translate(284 800) scale(2)" d="M 648.1 13.8 C 646 23.8, 639.8 53.2, 628 108.5 C 614.7 171.1, 610.1 192.8, 609.5 196.2 L 608.8 200 780.4 200 C 942.9 200, 952.1 199.9, 952.8 198.2 C 953.2 197.3, 953.5 186.2, 953.4 173.5 C 953.4 148.3, 952.3 141.2, 945.9 121 C 941.9 108.2, 930.5 85.5, 922.6 74.5 C 896 37.5, 855.7 12.1, 811.6 4.5 C 804.2 3.2, 790.3 3, 726.5 3 L 650.3 3 648.1 13.8 M 175.7 399 L 3 556 297.2 555.7 L 591.5 555.5 601.4 553.2 C 629.6 546.7, 650.7 537, 672.5 520.6 C 676.9 517.3, 697.8 497.6, 719 477 C 740.2 456.3, 789.9 407.8, 829.5 369.2 C 908.2 292.5, 914.7 285.8, 925.1 270.2 C 931.8 260.2, 940 245.2, 940 243 C 940 242.3, 885 242, 769.7 242 L 599.4 242 597.7 250.9 C 589.8 292.2, 558.9 334.2, 515.1 363.3 C 492.2 378.5, 486.9 380.4, 327.5 432.1 C 318.7 434.9, 311.1 437.5, 310.6 437.8 C 309.5 438.4, 309.7 436.9, 316 407.5 C 323.4 372.7, 326.6 357.8, 331 337 C 333.2 326.8, 338.3 302.5, 342.5 283 C 346.7 263.5, 350.4 246.3, 350.7 244.8 C 351.1 242.7, 350.9 242, 349.8 242 C 349 242, 270.6 312.7, 175.7 399"/></g><g class="c"><path fill="currentColor" transform="translate(1108 816) scale(1)" d="M 166 8.7 C 158.7 9.5, 141.2 13.1, 134.3 15.2 L 127.2 17.5 145.7 62.3 L 164.3 107.1 169.4 106.3 C 172.2 105.9, 179.4 105.5, 185.5 105.5 C 191.6 105.5, 198.8 105.9, 201.6 106.3 L 206.7 107.1 225.2 62.3 L 243.8 17.5 238.7 15.7 C 232.3 13.5, 211.8 9.4, 202.8 8.5 L 196 7.8 196 25.9 L 196 44 185.5 44 L 175 44 175 26 L 175 8 172.2 8.2 C 170.7 8.2, 167.9 8.5, 166 8.7 M 97.5 31.1 C 88.2 36.4, 72.8 47.3, 69.5 51 C 67.6 53.1, 67.7 53.1, 80.3 65.8 L 93 78.5 85.8 85.8 L 78.5 93 65.7 80.2 L 52.9 67.5 48.4 72.5 C 39.6 82.3, 24.9 106.3, 26.6 108 C 27.4 108.7, 114.4 145, 115.4 145 C 115.6 145, 117.3 142.6, 119.2 139.8 C 123.7 133, 133 123.7, 139.8 119.2 C 143.4 116.8, 144.9 115.2, 144.5 114.1 C 142.5 107.7, 108.2 26.6, 107.4 26.3 C 106.9 26.1, 102.4 28.3, 97.5 31.1 M 262.7 26.8 C 262 27.8, 226 114.8, 226 115.3 C 226 115.5, 228.4 117.3, 231.2 119.2 C 238 123.7, 247.3 133, 251.8 139.8 C 253.7 142.6, 255.5 145, 255.7 145 C 256 145, 262.5 142.3, 270.3 139.1 C 278.1 135.8, 297.8 127.7, 314 121 C 330.2 114.3, 343.9 108.5, 344.4 108 C 346.1 106.3, 331.4 82.4, 322.6 72.5 L 318.1 67.5 305.3 80.2 L 292.5 93 285.2 85.8 L 278 78.5 290.8 65.7 L 303.5 52.9 299.1 48.9 C 292.8 43.3, 283.9 37.1, 273.5 31.1 C 264.3 25.8, 263.4 25.5, 262.7 26.8 M 170.1 127.6 C 155.4 131.5, 139.7 144.1, 132.8 157.5 C 112 197.7, 140.5 245, 185.5 245 C 224.3 245, 253.1 208.1, 243.4 170.6 C 238.1 150.1, 220.2 132.3, 199.9 127.5 C 191.9 125.7, 177.2 125.7, 170.1 127.6 M 14.7 136.3 C 11.9 146.2, 9.5 158.6, 8.5 168.8 L 7.8 175 25.9 175 L 44 175 44 185.5 L 44 196 25.9 196 L 7.8 196 8.5 202.8 C 9.5 212.5, 12.7 228.4, 15.2 236.7 L 17.5 243.8 61.9 225.5 C 86.3 215.4, 106.5 206.9, 106.7 206.6 C 107 206.3, 106.7 203.2, 106.1 199.7 C 104.7 191.6, 104.7 179.4, 106.1 171.3 C 106.7 167.8, 107 164.7, 106.7 164.4 C 106.3 164, 28.2 131.4, 19.4 128 C 17.4 127.2, 17.1 127.8, 14.7 136.3 M 330.5 136.6 C 319.5 141.2, 300 149.4, 287.2 154.7 L 263.9 164.3 264.7 169.4 C 265.7 176, 265.7 195, 264.7 201.6 L 263.9 206.7 271.2 209.7 C 275.2 211.4, 295 219.5, 315.1 227.9 C 335.2 236.2, 352.2 243, 352.8 243 C 355 243, 360.9 218.5, 362.5 202.8 L 363.2 196 345.1 196 L 327 196 327 185.5 L 327 175 345.1 175 L 363.2 175 362.5 168.2 C 360.6 150, 355 127.9, 352.2 128.1 C 351.3 128.2, 341.5 132, 330.5 136.6 M 173 154.2 C 165.4 157.1, 157 165.6, 154.2 173.3 C 145.9 195.5, 162 219, 185.5 219 C 204.1 219, 219 204.1, 219 185.5 C 219 161.9, 195.2 145.7, 173 154.2 M 182.9 173 C 174.1 175.5, 170.3 183.8, 174.4 191.8 C 178.7 200.2, 192.3 200.2, 196.6 191.8 C 201.7 182, 193.1 170.2, 182.9 173 M 71 244.1 C 47.1 254, 27.1 262.5, 26.6 263 C 24.9 264.7, 39.6 288.7, 48.4 298.5 L 52.9 303.5 65.7 290.8 L 78.5 278 85.8 285.2 L 93 292.5 80.3 305.2 C 67.7 317.9, 67.6 317.9, 69.5 320 C 75 326.1, 104.9 345.5, 107.4 344.7 C 108.2 344.4, 142.5 263.3, 144.5 256.9 C 144.9 255.8, 143.4 254.2, 139.8 251.8 C 133 247.3, 123.7 238, 119.2 231.2 C 117.3 228.4, 115.4 226, 115.1 226.1 C 114.8 226.1, 94.9 234.2, 71 244.1 M 251.8 231.2 C 249.9 234.1, 245.6 239.2, 242.4 242.4 C 239.2 245.6, 234.1 249.9, 231.2 251.8 C 228.4 253.7, 226 255.5, 226 255.7 C 226 256.7, 262.3 343.6, 263 344.4 C 264.7 346.1, 288.7 331.4, 298.5 322.6 L 303.5 318.1 290.8 305.3 L 278 292.5 285.2 285.2 L 292.5 278 305.3 290.8 L 318.1 303.5 322.6 298.5 C 331.4 288.6, 346.1 264.7, 344.4 263 C 343.9 262.5, 330.2 256.7, 314 250 C 297.8 243.3, 278.1 235.2, 270.3 231.9 C 262.5 228.7, 256 226, 255.7 226 C 255.5 226, 253.7 228.4, 251.8 231.2 M 163.8 265.2 C 163.5 265.9, 155.5 285.2, 146 308 C 136.6 330.8, 128.4 350.5, 128 351.6 C 127.2 353.6, 127.7 353.9, 136.3 356.3 C 146.4 359.1, 159 361.5, 168.8 362.5 L 175 363.2 175 345.1 L 175 327 185.5 327 L 196 327 196 345.1 L 196 363.2 202.8 362.5 C 211.8 361.6, 232.3 357.5, 238.7 355.3 L 243.8 353.5 225.4 309.1 C 215.4 284.7, 206.9 264.6, 206.6 264.3 C 206.4 264, 202.7 264.4, 198.6 265.1 C 191.4 266.2, 175.2 265.9, 167.4 264.4 C 165.3 264, 164.1 264.2, 163.8 265.2"/></g>
+</svg></div><p>Unlocking the data</p></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="s1d-chakra" viewBox="1108 816 372 372"><path fill="currentColor" transform="translate(1108 816) scale(1)" d="M 166 8.7 C 158.7 9.5, 141.2 13.1, 134.3 15.2 L 127.2 17.5 145.7 62.3 L 164.3 107.1 169.4 106.3 C 172.2 105.9, 179.4 105.5, 185.5 105.5 C 191.6 105.5, 198.8 105.9, 201.6 106.3 L 206.7 107.1 225.2 62.3 L 243.8 17.5 238.7 15.7 C 232.3 13.5, 211.8 9.4, 202.8 8.5 L 196 7.8 196 25.9 L 196 44 185.5 44 L 175 44 175 26 L 175 8 172.2 8.2 C 170.7 8.2, 167.9 8.5, 166 8.7 M 97.5 31.1 C 88.2 36.4, 72.8 47.3, 69.5 51 C 67.6 53.1, 67.7 53.1, 80.3 65.8 L 93 78.5 85.8 85.8 L 78.5 93 65.7 80.2 L 52.9 67.5 48.4 72.5 C 39.6 82.3, 24.9 106.3, 26.6 108 C 27.4 108.7, 114.4 145, 115.4 145 C 115.6 145, 117.3 142.6, 119.2 139.8 C 123.7 133, 133 123.7, 139.8 119.2 C 143.4 116.8, 144.9 115.2, 144.5 114.1 C 142.5 107.7, 108.2 26.6, 107.4 26.3 C 106.9 26.1, 102.4 28.3, 97.5 31.1 M 262.7 26.8 C 262 27.8, 226 114.8, 226 115.3 C 226 115.5, 228.4 117.3, 231.2 119.2 C 238 123.7, 247.3 133, 251.8 139.8 C 253.7 142.6, 255.5 145, 255.7 145 C 256 145, 262.5 142.3, 270.3 139.1 C 278.1 135.8, 297.8 127.7, 314 121 C 330.2 114.3, 343.9 108.5, 344.4 108 C 346.1 106.3, 331.4 82.4, 322.6 72.5 L 318.1 67.5 305.3 80.2 L 292.5 93 285.2 85.8 L 278 78.5 290.8 65.7 L 303.5 52.9 299.1 48.9 C 292.8 43.3, 283.9 37.1, 273.5 31.1 C 264.3 25.8, 263.4 25.5, 262.7 26.8 M 170.1 127.6 C 155.4 131.5, 139.7 144.1, 132.8 157.5 C 112 197.7, 140.5 245, 185.5 245 C 224.3 245, 253.1 208.1, 243.4 170.6 C 238.1 150.1, 220.2 132.3, 199.9 127.5 C 191.9 125.7, 177.2 125.7, 170.1 127.6 M 14.7 136.3 C 11.9 146.2, 9.5 158.6, 8.5 168.8 L 7.8 175 25.9 175 L 44 175 44 185.5 L 44 196 25.9 196 L 7.8 196 8.5 202.8 C 9.5 212.5, 12.7 228.4, 15.2 236.7 L 17.5 243.8 61.9 225.5 C 86.3 215.4, 106.5 206.9, 106.7 206.6 C 107 206.3, 106.7 203.2, 106.1 199.7 C 104.7 191.6, 104.7 179.4, 106.1 171.3 C 106.7 167.8, 107 164.7, 106.7 164.4 C 106.3 164, 28.2 131.4, 19.4 128 C 17.4 127.2, 17.1 127.8, 14.7 136.3 M 330.5 136.6 C 319.5 141.2, 300 149.4, 287.2 154.7 L 263.9 164.3 264.7 169.4 C 265.7 176, 265.7 195, 264.7 201.6 L 263.9 206.7 271.2 209.7 C 275.2 211.4, 295 219.5, 315.1 227.9 C 335.2 236.2, 352.2 243, 352.8 243 C 355 243, 360.9 218.5, 362.5 202.8 L 363.2 196 345.1 196 L 327 196 327 185.5 L 327 175 345.1 175 L 363.2 175 362.5 168.2 C 360.6 150, 355 127.9, 352.2 128.1 C 351.3 128.2, 341.5 132, 330.5 136.6 M 173 154.2 C 165.4 157.1, 157 165.6, 154.2 173.3 C 145.9 195.5, 162 219, 185.5 219 C 204.1 219, 219 204.1, 219 185.5 C 219 161.9, 195.2 145.7, 173 154.2 M 182.9 173 C 174.1 175.5, 170.3 183.8, 174.4 191.8 C 178.7 200.2, 192.3 200.2, 196.6 191.8 C 201.7 182, 193.1 170.2, 182.9 173 M 71 244.1 C 47.1 254, 27.1 262.5, 26.6 263 C 24.9 264.7, 39.6 288.7, 48.4 298.5 L 52.9 303.5 65.7 290.8 L 78.5 278 85.8 285.2 L 93 292.5 80.3 305.2 C 67.7 317.9, 67.6 317.9, 69.5 320 C 75 326.1, 104.9 345.5, 107.4 344.7 C 108.2 344.4, 142.5 263.3, 144.5 256.9 C 144.9 255.8, 143.4 254.2, 139.8 251.8 C 133 247.3, 123.7 238, 119.2 231.2 C 117.3 228.4, 115.4 226, 115.1 226.1 C 114.8 226.1, 94.9 234.2, 71 244.1 M 251.8 231.2 C 249.9 234.1, 245.6 239.2, 242.4 242.4 C 239.2 245.6, 234.1 249.9, 231.2 251.8 C 228.4 253.7, 226 255.5, 226 255.7 C 226 256.7, 262.3 343.6, 263 344.4 C 264.7 346.1, 288.7 331.4, 298.5 322.6 L 303.5 318.1 290.8 305.3 L 278 292.5 285.2 285.2 L 292.5 278 305.3 290.8 L 318.1 303.5 322.6 298.5 C 331.4 288.6, 346.1 264.7, 344.4 263 C 343.9 262.5, 330.2 256.7, 314 250 C 297.8 243.3, 278.1 235.2, 270.3 231.9 C 262.5 228.7, 256 226, 255.7 226 C 255.5 226, 253.7 228.4, 251.8 231.2 M 163.8 265.2 C 163.5 265.9, 155.5 285.2, 146 308 C 136.6 330.8, 128.4 350.5, 128 351.6 C 127.2 353.6, 127.7 353.9, 136.3 356.3 C 146.4 359.1, 159 361.5, 168.8 362.5 L 175 363.2 175 345.1 L 175 327 185.5 327 L 196 327 196 345.1 L 196 363.2 202.8 362.5 C 211.8 361.6, 232.3 357.5, 238.7 355.3 L 243.8 353.5 225.4 309.1 C 215.4 284.7, 206.9 264.6, 206.6 264.3 C 206.4 264, 202.7 264.4, 198.6 265.1 C 191.4 266.2, 175.2 265.9, 167.4 264.4 C 165.3 264, 164.1 264.2, 163.8 265.2"/></symbol></svg>
 <header class="top">
   <a class="logo" href="./" aria-label="S1D Investigate, start page">
     <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
@@ -250,6 +287,10 @@ console.assert(elec("rajasthan2013") === "Rajasthan 2013", "elec");
 // ---- access code and database ------------------------------------------------------------------------------------
 const CONF = fetch("db/config.json", { cache: "no-cache" }).then((r) => r.json());
 const KEYS = fetch("db/keys.json", { cache: "no-cache" }).then((r) => r.json());
+// Wake every database part at the CDN at once: the first read of a cold part costs about 3 s, of a warm one about 25 ms.
+CONF.then((c) => { for (let i = 0; i * c.serverChunkSize < c.databaseLengthBytes; i++)
+  fetch(`db/${c.urlPrefix}${String(i).padStart(c.suffixLength, "0")}?cb=${c.cacheBust}&warm`, { headers: { range: "bytes=0-0" } }).catch(() => {});
+}).catch(() => {});
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
 const normCode = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -295,6 +336,84 @@ async function openDb(key) {
     A sign is an indicator to check, not a finding. The data is encrypted; your code unlocks it in this browser only.`;
 }
 
+// ---- loading: the s1d mark while the data unlocks, the seal while a page loads (both from labs.s1d.me) -------------------
+// boot(work): cover the page with the mark until work settles. The chakra spins, saffron attaches, green attaches once
+// work is done, the chakra comes to rest; then it resolves like work and the cover fades over the new page.
+function boot(work) {
+  const el = $("#boot"), [o, g, c] = [".o", ".gr", ".c"].map((s) => el.querySelector(s));
+  let settled = false;
+  const p = Promise.resolve(work).finally(() => { settled = true; });
+  p.catch(() => {});
+  for (const e of [o, g, c]) { e.style.opacity = REDUCED ? 1 : 0; e.style.transform = "none"; }
+  el.classList.remove("out"); el.hidden = false;
+  return new Promise((resolve) => {
+    const lift = () => { resolve(p); el.classList.add("out"); setTimeout(() => (el.hidden = true), REDUCED ? 0 : 560); };
+    if (REDUCED) return p.then(lift, lift);
+    const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), out3 = (x) => 1 - (1 - x) ** 3, back = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+    const T = .7, t0 = performance.now();
+    let last = t0, ang = 0, gAt = 0, rest = null, outAt = 0;
+    requestAnimationFrame(function tick(now) {
+      const s = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+      ang = rest ? rest.a0 + (rest.a1 - rest.a0) * out3(clamp((s - rest.at) / rest.d)) : ang + 520 * dt / T;
+      const sIn = out3(clamp(s / (.35 * T)));
+      c.style.transform = `rotate(${ang}deg) scale(${.55 + .45 * sIn})`; c.style.opacity = sIn;
+      const eo = back(clamp((s - .2 * T) / (.7 * T)));
+      o.style.transform = `translate(${700 * (1 - eo)}px, ${-520 * (1 - eo)}px)`; o.style.opacity = clamp(((s - .2 * T) / (.7 * T)) * 3);
+      if (!gAt && settled && s > .8 * T) gAt = s;
+      if (gAt) {
+        const pg = clamp((s - gAt) / (.7 * T)), eg = back(pg);
+        g.style.transform = `translate(${-700 * (1 - eg)}px, ${520 * (1 - eg)}px)`; g.style.opacity = clamp(pg * 3);
+        if (pg >= .75 && !rest) { const d = .9 * T; rest = { at: s, d, a0: ang, a1: Math.ceil((ang + (520 / T) * d / 3) / 30) * 30 }; outAt = s + d + .15 * T; }
+      }
+      if (outAt && s > outAt) return lift();
+      requestAnimationFrame(tick);
+    });
+  });
+}
+
+// The seal: the rings of "S1D LABS * PUBLIC RECORDS, READ CLOSELY" turn, digit tiles roll, the chakra spins, and six
+// clusters of letters are drawn in along dotted lines. The clusters move more than the seal with the pointer (parallax).
+const SEAL = (() => {
+  const TAU = Math.PI * 2, rnd = (n) => Math.floor(Math.random() * n), f = (v) => v.toFixed(0);
+  const tiles = Array.from({ length: 11 }, (_, i) => {
+    const a = (i / 11) * TAU - TAU / 4;
+    return `<g transform="translate(${f(Math.cos(a) * 130)} ${f(Math.sin(a) * 130)}) rotate(${f((a * 180) / Math.PI + 90)})"><rect x="-11" y="-11" width="22" height="22"/><text text-anchor="middle" dy="5">${rnd(10)}</text></g>`;
+  }).join("");
+  const clusters = Array.from({ length: 6 }, (_, k) => {
+    const a = (k / 6) * TAU - TAU / 4 + 0.32, cx = Math.cos(a) * 430, cy = Math.sin(a) * 320, d = Math.hypot(cx, cy), ux = cx / d, uy = cy / d;
+    let t = "";
+    for (let i = 0; i < 46; i++) { const r = 64 * Math.sqrt((i + 0.5) / 46), w = i * 2.39996; t += `<text x="${f(cx + r * Math.cos(w))}" y="${f(cy + r * Math.sin(w))}">${"abcdefghijklmnopqrstuvwxyz"[rnd(26)]}</text>`; }
+    return `<line x1="${f(cx - ux * 74)}" y1="${f(cy - uy * 74)}" x2="${f(ux * 266)}" y2="${f(uy * 266)}"/><g style="--d:${k}">${t}</g>`;
+  }).join("");
+  return `<svg viewBox="-560 -420 1120 840" aria-hidden="true">
+    <defs><path id="sealpath" d="M 0 -232 A 232 232 0 1 1 0 232 A 232 232 0 1 1 0 -232"/></defs>
+    <g class="far"><g class="cl">${clusters}</g></g>
+    <g class="near">
+      <g class="spin"><circle r="254" fill="none" stroke="var(--saffron)" stroke-width="2.5" stroke-dasharray="340 22 120 18"/>
+        <text class="ring"><textPath href="#sealpath" textLength="1450" lengthAdjust="spacing">${"S1D LABS * PUBLIC RECORDS, READ CLOSELY * ".repeat(3)}</textPath></text></g>
+      <g class="spin back"><circle r="212" fill="none" stroke="#437248" stroke-width="2" stroke-dasharray="560 50"/>
+        <circle r="198" fill="none" stroke="var(--ink-2)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0 9"/></g>
+      <g class="spin tiles">${tiles}</g>
+      <g class="spin chakra"><use href="#s1d-chakra" x="-64" y="-64" width="128" height="128"/></g>
+    </g></svg>`;
+})();
+// loading(): show the seal in the view if the page is not drawn within 250 ms (warm pages take 10–100 ms). Returns stop().
+function loading(label = "Reading the records") {
+  const first = view.firstChild;
+  let el = null, roll = 0;
+  const move = (e) => { el.style.setProperty("--px", (e.clientX / innerWidth - 0.5) * 2); el.style.setProperty("--py", (e.clientY / innerHeight - 0.5) * 2); };
+  const timer = setTimeout(() => {
+    if (view.firstChild && view.firstChild !== first) return;   // the page drew something already
+    view.innerHTML = `<div class="seal" role="img" aria-label="${esc(label)}">${SEAL}<p>${esc(label)}</p></div>`;
+    el = view.firstChild;
+    if (REDUCED) return;
+    const d = el.querySelectorAll(".tiles text");
+    roll = setInterval(() => (d[Math.floor(Math.random() * d.length)].textContent = Math.floor(Math.random() * 10)), 110);
+    addEventListener("pointermove", move);
+  }, 250);
+  return () => { clearTimeout(timer); clearInterval(roll); removeEventListener("pointermove", move); if (el && el.isConnected) el.remove(); };
+}
+
 function storedCode() { return sessionStorage.getItem("code") || localStorage.getItem("code"); }
 function forget() { sessionStorage.removeItem("code"); localStorage.removeItem("code"); }
 $("#lock").addEventListener("click", () => { forget(); location.href = "./"; });
@@ -303,10 +422,10 @@ async function start() {
   const code = storedCode();
   if (code) {
     status.textContent = "Unlocking…";
-    const key = await unwrap(code).catch(() => null);
-    if (key) {
-      try { await openDb(key); return ready(); } catch (e) { console.error(e); }
-    }
+    try {
+      await boot(unwrap(code).then((key) => { if (!key) throw new Error("the stored code does not open this build"); return openDb(key); }));
+      return ready();
+    } catch (e) { console.error(e); }
     forget();   // a new build with other codes, or a withdrawn code
     return gate("This device had a code that no longer opens the data. Enter your code again.");
   }
@@ -413,7 +532,7 @@ function gate(msg = "") {
     const key = await unwrap(code).catch(() => null);
     if (!key) { m.textContent = "This code does not open the data. Check it and try again."; return; }
     m.textContent = "Unlocking the data…";
-    try { await openDb(key); } catch (err) { m.textContent = "The data did not load: " + (err.message || err); return; }
+    try { await boot(openDb(key)); } catch (err) { m.textContent = "The data did not load: " + (err.message || err); return; }
     (($("#remember").checked) ? localStorage : sessionStorage).setItem("code", normCode(code));
     ready();
   });
@@ -953,6 +1072,7 @@ async function route() {
   if (detach) detach();
   const p = new URLSearchParams(location.search);
   window.scrollTo(0, 0);
+  const stop = loading();
   try {
     if (p.get("f")) await firm(p.get("f"));
     else if (p.get("b")) await buyer(p.get("b"));
@@ -968,7 +1088,7 @@ async function route() {
     } else intro();
   } catch (e) {
     status.innerHTML = `<span class="err">The query failed: ${esc(e.message || e)}. Reload the page and try again.</span>`;
-  }
+  } finally { stop(); }
 }
 function go(params) { history.pushState(null, "", "?" + new URLSearchParams(params)); route(); }
 $("#search").addEventListener("submit", (e) => {
