@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S1D Investigate: public procurement records</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg:#fbfcfd; --ink:#1c232b; --ink-2:#56616d; --line:#dde3e8; --soft:#f0f3f6;
+    --accent:#0b6476; --warn-ink:#7a4700; --warn-bg:#fff3dc; --warn-line:#e7b866; --focus:#1a73c9;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#15191e; --ink:#e4e8ec; --ink-2:#9ba6b1; --line:#2c343d; --soft:#1d2329;
+    --accent:#6fc6d6; --warn-ink:#f1c47a; --warn-bg:#2a2214; --warn-line:#7a5a24; --focus:#7ab8ff;
+  } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 96px; }
+  header.top { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom: 14px; }
+  header.top h1 { font-size: 20px; margin:0; }
+  header.top h1 a { color:inherit; text-decoration:none; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 13px; }
+  form.search { display:grid; grid-template-columns: auto 1fr auto; gap:8px; margin: 0 0 6px; }
+  select, input, button { font: inherit; color: var(--ink); background: var(--bg); border:1px solid var(--line); border-radius:6px; padding:9px 12px; }
+  button { background: var(--accent); color: var(--bg); border-color: transparent; font-weight: 600; cursor: pointer; }
+  button.plain { background: none; color: var(--accent); border-color: var(--line); font-weight: 500; padding: 5px 10px; font-size: 14px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  a { color: var(--accent); }
+  .status { min-height: 1.5em; margin: 6px 0 18px; font-size: 14px; }
+  .err { color: #c0392b; }
+  h2 { font-size: 22px; margin: 8px 0 4px; line-height: 1.25; overflow-wrap: anywhere; }
+  h3 { font-size: 16px; margin: 32px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .facts { display:grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px 20px; margin: 16px 0; }
+  .facts div b { display:block; font-size: 20px; white-space: nowrap; }
+  .facts div span { font-size: 13px; color: var(--ink-2); }
+  .sign { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 14px; margin: 0 0 8px; border-radius: 0 6px 6px 0; }
+  .sign b { color: var(--warn-ink); }
+  .note { background: var(--soft); padding: 10px 14px; border-radius: 6px; font-size: 14px; color: var(--ink-2); margin: 10px 0; }
+  .scroll { overflow-x: auto; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  td.n, th.n, td.d { text-align: right; white-space: nowrap; }
+  td.d { text-align: left; }
+  .tag { display:inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--ink-2); }
+  .tag.bad { background: var(--warn-bg); color: var(--warn-ink); }
+  .names { margin: 4px 0 0; padding: 0; list-style: none; display:flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--ink-2); }
+  .intro { max-width: 68ch; }
+  .intro li { margin-bottom: 4px; }
+  footer { margin-top: 48px; font-size: 13px; color: var(--ink-2); }
+  @media (max-width: 560px) {
+    form.search { grid-template-columns: 1fr auto; }
+    form.search select { grid-column: 1 / -1; }
+    h2 { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1><a href="./">S1D Investigate</a></h1>
+    <span class="muted small">Public procurement records of India, from one file in your browser</span>
+  </header>
+
+  <form class="search" id="search" role="search">
+    <select id="mode" aria-label="What to search">
+      <option value="f">Firms</option>
+      <option value="b">Buyers</option>
+      <option value="c">CAG reports</option>
+    </select>
+    <input id="q" type="search" required minlength="3" maxlength="120" placeholder="Firm name, for example: dilip buildcon" aria-label="Search words" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+  <p class="status" id="status" role="status" aria-live="polite">Loading the database…</p>
+  <div id="view"></div>
+
+  <footer id="foot"></footer>
+</main>
+
+<script src="sql-httpvfs/index.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const view = $("#view"), status = $("#status");
+let db, META = {};
+
+// ---- text helpers ------------------------------------------------------------------------------------------------
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (n) => (n == null ? "–" : Number(n).toLocaleString("en-IN"));
+const pct = (x) => Math.round(100 * x) + "%";
+function inr(v) {
+  if (v == null || !(v > 0)) return "–";
+  if (v >= 1e7) return "₹" + (v / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " crore";
+  if (v >= 1e5) return "₹" + (v / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " lakh";
+  return "₹" + Math.round(v).toLocaleString("en-IN");
+}
+const link = (params, text) => `<a href="?${new URLSearchParams(params)}" data-nav>${esc(text)}</a>`;
+const firmLink = (key, name) => link({ f: key }, name || key);
+const buyerLink = (id, text) => link({ b: id }, text);
+const portal = (s) => (s === "gem" ? "GeM" : s ? s.replace(/^gepnic-/, "").replace(/-/g, " ") : "");
+
+// The matching rule of OpenProcure etl/bidders.py name_key (keep in step with it).
+const MS = /^\s*(m\s*\/\s*s|messrs)\b[\s.,:-]*/;
+const PUNCT = /[\s!-\/:-@\[-`{-~ -¿ -⁯]+/g;
+const FORM = new Set(["pvt", "private", "ltd", "limited", "llp", "p"]);
+const JUNK = new Set(["na", "nil", "none", "null", "test", "notapplicable"]);
+const STOP = new Set(["and", "the", "of", "for", "co"]);
+function nameWords(name) {
+  const w = (name || "").toLowerCase().replace(MS, "").replaceAll("&", " and ").replace(PUNCT, " ").trim().split(/\s+/).filter(Boolean);
+  while (w.length > 1 && FORM.has(w[w.length - 1])) w.pop();
+  return w;
+}
+function nameKey(name) {
+  const k = nameWords(name).join("");
+  return k.length < 3 || /^\d+$/.test(k) || JUNK.has(k) ? null : k;
+}
+const searchWords = (name) => [...new Set(nameWords(name).filter((x) => x.length >= 3 && !STOP.has(x) && !/^\d+$/.test(x)))];
+console.assert(nameKey("M/s. S.S. Construction Pvt. Ltd.") === "ssconstruction" && nameKey("N/A") === null, "nameKey");
+
+// ---- database ----------------------------------------------------------------------------------------------------
+async function q(sql, params = []) {
+  const res = await db.exec(sql, params);
+  if (!res.length) return [];
+  const { columns, values } = res[0];
+  return values.map((v) => Object.fromEntries(columns.map((c, i) => [c, v[i]])));
+}
+
+async function open() {
+  const conf = await (await fetch("db/config.json", { cache: "no-cache" })).json();
+  const worker = await createDbWorker(
+    [{ from: "inline", config: { ...conf, urlPrefix: new URL("db/" + conf.urlPrefix, location.href).href } }],
+    new URL("sql-httpvfs/sqlite.worker.js", location.href).href,
+    new URL("sql-httpvfs/sql-wasm.wasm", location.href).href,
+    64 * 1024 * 1024);   // stop a query that would read more than 64 MB of the file
+  db = worker.db;
+  for (const r of await q("SELECT k, v FROM meta")) META[r.k] = r.v;
+  ["single_base", "single_share", "single_min", "repeat_share", "repeat_min", "count_min"].forEach((k) => (META[k] = Number(META[k])));
+  META.bad_status = (META.bad_status || "").split(",");
+  $("#foot").innerHTML = `Data built on ${esc(META.built)} from tender portals (GePNIC, state portals, GeM), the MCA company register,
+    NCLT orders, contractor registers, PMGSY road works, MPLADS works and CAG reports. Public records only: no PAN, no PIN code,
+    no private person. Every sign is an indicator to check, not a finding.`;
+}
+
+// ---- warning signs (the rules of OpenProcure app/bidders.py, plus register signs) --------------------------------
+const sign = (title, text) => ({ title, text });
+const HIGH_TEXT = "25%";   // etl/bidders.py HIGH = 1.25
+function firmSigns(f, buyers, pairs, comps, nclt, cont) {
+  const out = [], M = META, wins = f.wins || 0;
+  if (wins >= M.single_min && f.single_bid / wins >= M.single_share)
+    out.push(sign("Many one-bid awards", `${num(f.single_bid)} of its ${num(wins)} awards (${pct(f.single_bid / wins)}) had one bid only. On all portals, ${pct(M.single_base)} of awards had one bid.`));
+  if (f.low_bid >= M.count_min) out.push(sign("Awards far below the estimate", `${num(f.low_bid)} of its awards were more than 30% below the estimate.`));
+  if (f.high_bid >= M.count_min) out.push(sign("Awards above the estimate", `${num(f.high_bid)} of its awards were more than ${HIGH_TEXT} above the estimate.`));
+  for (const b of buyers.filter((b) => b.source !== "gem" && b.awards >= M.repeat_min && b.fa / b.awards >= M.repeat_share).slice(0, 10))
+    out.push(sign("Repeat winner at a buyer", `It won ${num(b.fa)} of the ${num(b.awards)} awards of ${b.org}${b.unit ? ", " + b.unit : ""} (${pct(b.fa / b.awards)}).`));
+  for (const p of pairs.slice(0, 3))
+    out.push(sign("Frequent co-bidder", `It bid together with ${p.other_name || p.other} on ${num(p.n)} tenders. It won ${num(p.won)} of them, the other firm won ${num(p.other_won)}.`));
+  for (const c of comps.filter((c) => badStatus(c.status)))
+    out.push(sign("Company status", `The company register shows ${c.name} (${c.cin}) as "${c.status}". The link is a name match: check it.`));
+  if (nclt.length) out.push(sign("Insolvency tribunal cases", `${nclt.length} NCLT case${nclt.length > 1 ? "s" : ""} name a company that matches this firm by name.`));
+  for (const c of cont.filter((c) => /blacklist|debar|banned|suspend/i.test(c.status || "")))
+    out.push(sign("Contractor register status", `${c.list || "A contractor list"}${c.state ? " (" + c.state + ")" : ""} shows a firm of this name as "${c.status}".`));
+  return out;
+}
+const badStatus = (s) => !!s && META.bad_status.some((b) => s.toLowerCase().includes(b));
+function buyerSigns(b, top) {
+  const out = [], M = META, n = b.awards || 0, word = b.source === "gem" ? "L1 offers" : "awards";
+  if (n >= M.single_min && b.single_bid / n >= M.single_share)
+    out.push(sign("Many one-bid " + word, `${num(b.single_bid)} of its ${num(n)} ${word} (${pct(b.single_bid / n)}) had one bid only.`));
+  if (b.source !== "gem")
+    for (const w of top.slice(0, 3)) if (n >= M.repeat_min && w.awards / n >= M.repeat_share)
+      out.push(sign("One firm wins most awards", `${w.name} won ${num(w.awards)} of its ${num(n)} awards (${pct(w.awards / n)}).`));
+  if (b.low_bid >= M.count_min) out.push(sign(`${word[0].toUpperCase() + word.slice(1)} far below the estimate`, `${num(b.low_bid)} of its ${word} were more than 30% below the estimate.`));
+  if (b.high_bid >= M.count_min) out.push(sign(`${word[0].toUpperCase() + word.slice(1)} above the estimate`, `${num(b.high_bid)} of its ${word} were more than ${HIGH_TEXT} above the estimate.`));
+  return out;
+}
+const signsHtml = (signs) => `<h3>Warning signs</h3>` + (signs.length
+  ? signs.map((s) => `<div class="sign"><b>${esc(s.title)}.</b> ${esc(s.text)}</div>`).join("") +
+    `<p class="muted small">A sign is an indicator for a closer look, not proof of wrongdoing.</p>`
+  : `<p class="muted">No sign from the rules on this record.</p>`);
+
+// ---- tables ------------------------------------------------------------------------------------------------------
+function table(rows, cols) {
+  if (!rows.length) return "";
+  return `<div class="scroll"><table><thead><tr>${cols.map((c) => `<th${c.n ? ' class="n"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${cols.map((c) => `<td${c.n ? ' class="n"' : c.d ? ' class="d"' : ""}>${c.f(r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+}
+const section = (title, body, note = "") => (body ? `<h3>${esc(title)}</h3>${note ? `<p class="muted small">${note}</p>` : ""}${body}` : "");
+const facts = (items) => `<div class="facts">${items.filter(Boolean).map(([v, k]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join("")}</div>`;
+
+let current = null;   // the data of the open profile, for the JSON download
+function downloadButton(name) {
+  return `<button class="plain" type="button" id="dl" data-name="${esc(name)}">Download as JSON</button>`;
+}
+
+// ---- views -------------------------------------------------------------------------------------------------------
+async function firmSearch(text) {
+  const words = searchWords(text), key = nameKey(text);
+  let rows = key ? await q("SELECT * FROM firms WHERE key = ?", [key]) : [];
+  if (words.length) {
+    // shortcut: the longest word drives the search (its 300 biggest firms), the other words filter the names;
+    // a firm outside that 300 is missed for a common word. Upgrade: an FTS5 table, if the file may grow.
+    const drive = [...words].sort((a, b) => b.length - a.length)[0];
+    const more = await q(`SELECT f.* FROM (SELECT key FROM firm_words WHERE word = ? ORDER BY score DESC LIMIT 300) w
+                          JOIN firms f USING (key)`, [drive]);
+    const rest = words.filter((w) => w !== drive);
+    rows = rows.concat(more.filter((f) => f.key !== key && rest.every((w) => f.name.toLowerCase().includes(w))));
+  }
+  status.textContent = rows.length ? `${rows.length} firm${rows.length > 1 ? "s" : ""} for "${text}". Biggest first.` : `No firm matches "${text}". Try one distinct word of the name.`;
+  view.innerHTML = table(rows.slice(0, 100), [
+    { h: "Firm", f: (r) => firmLink(r.key, r.name) },
+    { h: "Awards", n: 1, f: (r) => num(r.wins) },
+    { h: "Value", n: 1, f: (r) => inr(r.value) },
+    { h: "GeM L1", n: 1, f: (r) => num(r.gem_l1) },
+    { h: "Last award", f: (r) => esc(r.last_on || "–") },
+  ]);
+}
+
+async function firm(key) {
+  const [f] = await q("SELECT * FROM firms WHERE key = ?", [key]);
+  if (!f) { status.textContent = "No firm with this key."; view.innerHTML = ""; return; }
+  const [names, buyers, pairs, awards, comps, cont, roads, mp] = await Promise.all([
+    q("SELECT name FROM firm_names WHERE key = ?", [key]),
+    q(`SELECT b.*, fb.awards AS fa, fb.value AS fv, fb.single_bid AS fs FROM firm_buyers fb JOIN buyers b ON b.id = fb.buyer
+       WHERE fb.key = ?`, [key]),
+    q("SELECT * FROM cobids WHERE key = ? ORDER BY rank", [key]),
+    q("SELECT * FROM awards WHERE key = ? ORDER BY day DESC", [key]),
+    q("SELECT * FROM companies WHERE key = ?", [key]),
+    q("SELECT * FROM contractors WHERE key = ?", [key]),
+    q("SELECT * FROM roads WHERE key = ?", [key]),
+    q("SELECT * FROM mplads WHERE key = ? ORDER BY sanctioned_on DESC", [key]),
+  ]);
+  buyers.sort((a, b) => b.fa - a.fa || b.fv - a.fv);
+  const cins = comps.map((c) => c.cin);
+  const nclt = cins.length ? await q(`SELECT * FROM nclt WHERE cin IN (${cins.map(() => "?").join(",")}) ORDER BY last_day DESC`, cins) : [];
+  current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies: comps, nclt, contractors: cont, road_works: roads, mplads_works: mp };
+  const signs = firmSigns(f, buyers, pairs, comps, nclt, cont);
+  current.signs = signs;
+  status.textContent = "";
+  document.title = `${f.name}: S1D Investigate`;
+  view.innerHTML = `
+    <h2>${esc(f.name)}</h2>
+    ${names.length ? `<ul class="names" aria-label="Other spellings">${names.filter((n) => n.name !== f.name).map((n) => `<li>${esc(n.name)}</li>`).join("")}</ul>` : ""}
+    ${facts([[num(f.wins), "awards"], [inr(f.value), "awarded value"], [num(f.single_bid), "awards with one bid"],
+             [num(f.buyers), "buyers"], [num(f.gem_l1), "GeM bids as L1"], [esc(f.first_on || "–"), "first award"], [esc(f.last_on || "–"), "last award"]])}
+    <p class="note">Records are grouped by firm name. Two firms with the same name show as one, so a common name such as
+      "Shiv Construction" can mix several firms. Register matches below are name matches too ("candidate").</p>
+    ${downloadButton(key)}
+    ${signsHtml(signs)}
+    ${section("Buyers", table(buyers.slice(0, 20), [
+      { h: "Buyer", f: (r) => buyerLink(r.id, r.org) + (r.unit ? `<div class="muted small">${esc(r.unit)}</div>` : "") },
+      { h: "Portal", f: (r) => esc(portal(r.source)) },
+      { h: "Its awards", n: 1, f: (r) => num(r.fa) },
+      { h: "Share", n: 1, f: (r) => (r.awards ? pct(r.fa / r.awards) : "–") },
+      { h: "Value", n: 1, f: (r) => inr(r.fv) },
+    ]), buyers.length > 20 ? `The 20 biggest of ${num(buyers.length)}. Share: its awards out of all awards of that buyer. On GeM: L1 offers.` : "Share: its awards out of all awards of that buyer. On GeM: L1 offers.")}
+    ${section("Firms that bid on the same tenders", table(pairs, [
+      { h: "Firm", f: (r) => firmLink(r.other, r.other_name) },
+      { h: "Tenders together", n: 1, f: (r) => num(r.n) },
+      { h: "It won", n: 1, f: (r) => num(r.won) },
+      { h: "Other won", n: 1, f: (r) => num(r.other_won) },
+    ]), "From the bid lists of the GePNIC portals.")}
+    ${section("Newest awards", table(awards, [
+      { h: "Date", d: 1, f: (r) => esc(r.day || "–") },
+      { h: "Tender", f: (r) => esc(r.title || r.tender_id) + `<div class="muted small">${esc(r.org || "")} · ${esc(portal(r.source))} ${esc(r.tender_id)}</div>` },
+      { h: "Bids", n: 1, f: (r) => num(r.bids) },
+      { h: "Estimate", n: 1, f: (r) => inr(r.estimate) },
+      { h: "Award", n: 1, f: (r) => inr(r.value) },
+    ]), "The five newest, not GeM. The full list is in OpenProcure.")}
+    ${section("Company register (MCA)", table(comps, [
+      { h: "Company", f: (r) => esc(r.name) + `<div class="muted small">${esc(r.cin)}</div>` },
+      { h: "Status", f: (r) => `<span class="tag${badStatus(r.status) ? " bad" : ""}">${esc(r.status || "–")}</span>` },
+      { h: "Match", f: (r) => esc(r.strength || "candidate") },
+    ]), "Linked by name: a candidate, not a certain link.")}
+    ${section("Insolvency tribunal (NCLT)", table(nclt, [
+      { h: "Company", f: (r) => esc(r.name) },
+      { h: "Role", f: (r) => esc(r.role || "–") },
+      { h: "Bench", f: (r) => esc([r.tribunal, r.bench].filter(Boolean).join(", ")) },
+      { h: "Orders", n: 1, f: (r) => num(r.orders) },
+      { h: "Dates", f: (r) => esc((r.first_day || "") + " to " + (r.last_day || "")) },
+      { h: "Case", f: (r) => esc(r.case_text || "") },
+    ]))}
+    ${section("Contractor registers", table(cont, [
+      { h: "Name", f: (r) => esc(r.name) },
+      { h: "List", f: (r) => esc([r.list, r.class].filter(Boolean).join(", ")) },
+      { h: "Place", f: (r) => esc([r.district, r.state].filter(Boolean).join(", ")) },
+      { h: "Status", f: (r) => `<span class="tag${/blacklist|debar|banned|suspend/i.test(r.status || "") ? " bad" : ""}">${esc(r.status || "–")}</span>` },
+      { h: "Valid to", f: (r) => esc(r.valid_upto || "–") },
+    ]), "State PWD and PMGSY contractor lists. Matched by name.")}
+    ${section("Rural road works (PMGSY and state)", table(roads, [
+      { h: "Road", f: (r) => esc(r.road) + `<div class="muted small">${esc([r.block, r.district, r.state].filter(Boolean).join(", "))}</div>` },
+      { h: "Scheme", f: (r) => esc([r.scheme, r.year].filter(Boolean).join(", ")) },
+      { h: "Cost", n: 1, f: (r) => inr(r.cost) },
+      { h: "Spent", n: 1, f: (r) => inr(r.spent) },
+      { h: "Status", f: (r) => esc(r.status || "–") },
+    ]), "At most 20 works. Matched by contractor name.")}
+    ${section("MP local area works (MPLADS)", table(mp, [
+      { h: "Work", f: (r) => esc(r.work) + `<div class="muted small">${esc(r.agency || "")}</div>` },
+      { h: "MP", f: (r) => esc(r.mp) + `<div class="muted small">${esc([r.constituency, r.state].filter(Boolean).join(", "))}</div>` },
+      { h: "Sanctioned", n: 1, f: (r) => inr(r.sanctioned) },
+      { h: "Date", d: 1, f: (r) => esc(r.sanctioned_on || "–") },
+    ]), "Works that name this firm as a vendor. At most 20.")}`;
+}
+
+async function buyerSearch(text) {
+  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const rows = await q(`SELECT * FROM buyers WHERE org LIKE ? OR unit LIKE ? ORDER BY awards DESC LIMIT 100`, [like, like]);
+  status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} buyers for "${text}". Most awards first.` : `No buyer matches "${text}".`;
+  view.innerHTML = table(rows, [
+    { h: "Buyer", f: (r) => buyerLink(r.id, r.org) + (r.unit ? `<div class="muted small">${esc(r.unit)}</div>` : "") },
+    { h: "Portal", f: (r) => esc(portal(r.source)) },
+    { h: "Awards", n: 1, f: (r) => num(r.awards) },
+    { h: "Value", n: 1, f: (r) => inr(r.value) },
+    { h: "Firms", n: 1, f: (r) => num(r.winners) },
+  ]);
+}
+
+async function buyer(id) {
+  const [b] = await q("SELECT * FROM buyers WHERE id = ?", [Number(id)]);
+  if (!b) { status.textContent = "No buyer with this number."; view.innerHTML = ""; return; }
+  const [top, offices] = await Promise.all([
+    q("SELECT * FROM buyer_top WHERE buyer = ? ORDER BY rank", [b.id]),
+    q("SELECT * FROM buyers WHERE org = ? AND id <> ? ORDER BY awards DESC LIMIT 30", [b.org, b.id]),
+  ]);
+  const w = searchWords(b.org).filter((x) => !GENERIC.has(x)).sort((x, y) => y.length - x.length).slice(0, 2);
+  const cag = w.length ? await q(`SELECT * FROM cag WHERE ${w.map(() => "title LIKE ?").join(" AND ")} LIMIT 10`, w.map((x) => `%${x}%`)) : [];
+  const signs = buyerSigns(b, top);
+  current = { buyer: b, top_winners: top, other_offices: offices, cag_reports: cag, signs };
+  const word = b.source === "gem" ? "L1 offers" : "awards";
+  status.textContent = "";
+  document.title = `${b.org}: S1D Investigate`;
+  view.innerHTML = `
+    <h2>${esc(b.org)}</h2>
+    <p class="muted">${esc(b.unit || "")}${b.unit ? " · " : ""}${esc(portal(b.source))}</p>
+    ${facts([[num(b.awards), word], [inr(b.value), "value"], [num(b.single_bid), word + " with one bid"], [num(b.winners), "firms"]])}
+    ${downloadButton("buyer-" + b.id)}
+    ${signsHtml(signs)}
+    ${section("Firms that win here", table(top, [
+      { h: "Firm", f: (r) => firmLink(r.key, r.name) },
+      { h: word[0].toUpperCase() + word.slice(1), n: 1, f: (r) => num(r.awards) },
+      { h: "Share", n: 1, f: (r) => (b.awards ? pct(r.awards / b.awards) : "–") },
+      { h: "Value", n: 1, f: (r) => inr(r.value) },
+      { h: "One bid", n: 1, f: (r) => num(r.single_bid) },
+    ]), "The 20 biggest.")}
+    ${section("Other offices of this organisation", table(offices, [
+      { h: "Office", f: (r) => buyerLink(r.id, r.unit || "(no office named)") },
+      { h: "Portal", f: (r) => esc(portal(r.source)) },
+      { h: word[0].toUpperCase() + word.slice(1), n: 1, f: (r) => num(r.awards) },
+      { h: "Value", n: 1, f: (r) => inr(r.value) },
+    ]))}
+    ${section("CAG audit reports with these words", cagTable(cag), w.length ? `Title contains: ${w.map(esc).join(", ")}. A word match, not a certain link.` : "")}`;
+}
+
+// Words too common in buyer names to find their audit reports.
+const GENERIC = new Set(["india", "indian", "national", "authority", "limited", "corporation", "department", "government",
+  "state", "office", "board", "division", "circle", "public", "development", "head", "headquarters", "ministry", "council"]);
+function dedupe(rows) {   // the CAG list has a page and a PDF row per report: keep one, the one with a link
+  const seen = new Map();
+  for (const r of rows) { const k = r.title.toLowerCase().replace(/\W+/g, ""); if (!seen.has(k) || (!seen.get(k).url && r.url)) seen.set(k, r); }
+  return [...seen.values()];
+}
+const cagTable = (rows) => table(dedupe(rows), [
+  { h: "Report", f: (r) => (r.url ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.title)}</a>` : esc(r.title)) },
+  { h: "Sector", f: (r) => esc([r.type, r.sector].filter(Boolean).join(", ")) },
+]);
+
+async function cagSearch(text) {
+  const w = text.toLowerCase().split(/\s+/).filter((x) => x.length >= 3).slice(0, 4);
+  if (!w.length) { status.textContent = "Type a word of 3 letters or more."; return; }
+  const rows = await q(`SELECT * FROM cag WHERE ${w.map(() => "title LIKE ?").join(" AND ")} ORDER BY title LIMIT 100`, w.map((x) => `%${x}%`));
+  current = null;
+  status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} CAG reports for "${text}".` : `No CAG report title has these words.`;
+  view.innerHTML = cagTable(rows);
+}
+
+function intro() {
+  current = null;
+  status.textContent = "";
+  view.innerHTML = `<div class="intro">
+    <p>Look up a firm or a government buyer in the public procurement records. Each profile joins:</p>
+    <ul>
+      <li>tender awards and bids on the GePNIC and state portals, and GeM L1 offers;</li>
+      <li>the buyers of a firm, its share of their awards, and the firms that bid on the same tenders;</li>
+      <li>company register status and insolvency tribunal (NCLT) cases;</li>
+      <li>contractor registers, rural road works and MP local area (MPLADS) works;</li>
+      <li>CAG audit reports about the buyer.</li>
+    </ul>
+    <p class="muted">The data is one file on this site. Your browser reads only the parts it needs.
+      Firms are matched across sources by name, so each link is a candidate to check.</p></div>`;
+}
+
+// ---- routing -----------------------------------------------------------------------------------------------------
+const placeholders = { f: "Firm name, for example: dilip buildcon", b: "Buyer or office, for example: public works", c: "Report words, for example: highways" };
+$("#mode").addEventListener("change", (e) => ($("#q").placeholder = placeholders[e.target.value]));
+
+async function route() {
+  const p = new URLSearchParams(location.search);
+  window.scrollTo(0, 0);
+  try {
+    if (p.get("f")) await firm(p.get("f"));
+    else if (p.get("b")) await buyer(p.get("b"));
+    else if (p.get("q")) {
+      const mode = p.get("m") || "f", text = p.get("q");
+      $("#mode").value = mode; $("#q").value = text; $("#q").placeholder = placeholders[mode];
+      status.textContent = "Searching…";
+      await ({ f: firmSearch, b: buyerSearch, c: cagSearch }[mode] || firmSearch)(text);
+    } else intro();
+  } catch (e) {
+    status.innerHTML = `<span class="err">The query failed: ${esc(e.message || e)}. Reload the page and try again.</span>`;
+  }
+}
+function go(params) {
+  history.pushState(null, "", "?" + new URLSearchParams(params));
+  route();
+}
+$("#search").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("#q").value.trim();
+  if (text.length >= 3) go({ m: $("#mode").value, q: text });
+});
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-nav]");
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(Object.fromEntries(new URL(a.href).searchParams)); }
+  if (e.target.id === "dl" && current) {
+    const blob = new Blob([JSON.stringify(current, null, 2)], { type: "application/json" });
+    const u = URL.createObjectURL(blob), x = Object.assign(document.createElement("a"), { href: u, download: e.target.dataset.name + ".json" });
+    x.click(); URL.revokeObjectURL(u);
+  }
+});
+window.addEventListener("popstate", route);
+
+open().then(() => { status.textContent = ""; route(); })
+  .catch((e) => { status.innerHTML = `<span class="err">The database did not load: ${esc(e.message || e)}.</span>`; });
+</script>
+</body>
+</html>
