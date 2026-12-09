@@ -5,8 +5,7 @@ one HTML page and one SQLite file. The browser reads only the parts of the file 
 
 - Live (private beta): https://insightlegion.github.io/s1d-investigate-beta/
 - The site is public, but the data is encrypted. An access code opens it (see "Access codes").
-- The old repository `insightLegion/s1d-investigate-data` served the data without encryption. Its Pages site now shows
-  only a "moved" notice, but its git history and GitHub's event log can still hold the old data. Delete that repository.
+- The old repository `insightLegion/s1d-investigate-data` served the data without encryption. It was deleted on 2026-12-09.
 - This repository (private) holds the code that builds and publishes the site.
 
 ## What it shows
