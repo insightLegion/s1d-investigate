@@ -102,12 +102,21 @@ Every server query is a plain streamed read, with no sort on the server, because
   `cacheBust`, and the service worker then deletes the old cache. The page and its scripts are network-first.
 - Measured on the live site: the first search on a cold cache takes about 7 seconds. After that, a search takes
   0.05 to 0.3 seconds.
+- GitHub's CDN keeps a database part near the user only after someone reads it. The first read of a cold 32 MB part
+  takes about 3 seconds; after that, a read takes about 25 ms. So the page sends a 1-byte read to all 28 parts when it
+  opens (`?warm`, which the service worker does not keep). Measured on 2026-12-09: cold firm pages fell from 2.4 to
+  6.7 seconds to 0.3 to 1.1 seconds.
 
 ## Motion
 
 - The opening sheet (a specimen tender notice) drops in and its stamp sets. On scroll, its letters scatter and the paper
   fades (parallax). The sheet tilts toward the pointer. Counts roll up. This copies the motion of labs.s1d.me
   (recordings in `~/Downloads/gifs`). The GIFs are not in the site, because they are 3 to 12 MB each.
+- While the data unlocks, the s1d mark of labs.s1d.me covers the page: the chakra spins, the saffron and green parts
+  attach, and the cover lifts. The SVG comes from the labs page; its navy part follows the colour mode.
+- When a page takes more than 250 ms, the view shows the labs seal: rings of "S1D LABS * PUBLIC RECORDS, READ
+  CLOSELY", digit tiles, the spinning chakra, and clusters of letters drawn in along dotted lines (parallax to the
+  pointer). Faster pages show no loader. With reduced motion, both are still.
 - `prefers-reduced-motion` turns all motion off.
 
 The page uses sql.js-httpvfs 0.8.12 (Apache-2.0, in `site/sql-httpvfs/`).
