@@ -42,6 +42,39 @@ def words(name):
     return {x for x in w if len(x) >= 3 and x not in STOP and not x.isdigit()}
 
 
+SIDES = re.compile(r"\s+(?:versus|vs\.?|v/s\.?|v\.)\s+", re.I)
+OTHERS = re.compile(r"\s*(?:,|&|\band\b)\s*(?:others|another|ors|anr)\.?\s*$", re.I)
+
+
+ORG = re.compile(r"\b(?:ltd|limited|pvt|private|company|co|corporation|corp|enterprises?|constructions?|builders|industries|infra\w*|"
+                 r"engineers?|engineering|associates|traders|agencies|llp|contractors?|services|solutions|projects|developers|"
+                 r"technologies|pharma\w*|cements?|steels?|power|energy|motors|electricals?|works|udyog|nigam|bank)\b", re.I)
+
+
+def bond_key(name):
+    """name_key, also when SBI splits the company form ('INFRASTRUCTURES LI MITED')."""
+    return re.sub(r"(?:private|pvt)?(?:limited|ltd)$", "", name_key(name) or "") or None
+
+
+def parties(title):
+    """The two sides of a case title, without 'and others'."""
+    return [OTHERS.sub("", s).strip() for s in SIDES.split(title or "")[:2] if s.strip()]
+
+
+PAN = re.compile(r"\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b")
+TEXT = {"regulator": "title", "courts": "title", "nclt": "case_text", "arbitration": "title", "state_awards": "title",
+        "pq": "subject", "bans": "reason", "awards": "title", "mplads": "work", "wbank": "project"}
+
+
+def scrub(db):
+    """Remove PAN numbers that source titles print (a SEBI notice can name a person by PAN)."""
+    assert PAN.sub("", "Notice to X (PAN: AGCPA0406A) in the matter") == "Notice to X (PAN: ) in the matter"
+    db.create_function("nopan", 1, lambda t: PAN.sub("[PAN removed]", t) if t else t, deterministic=True)
+    for t, c in TEXT.items():
+        db.execute(f"UPDATE {t} SET {c} = nopan({c}) WHERE {c} GLOB '*[A-Z][A-Z][A-Z][A-Z][A-Z][0-9][0-9][0-9][0-9][A-Z]*'")
+    db.commit()
+
+
 def iso(day, fmts=("%d/%b/%Y", "%b %d, %Y", "%B %d, %Y", "%d-%b-%Y", "%Y-%m-%d")):
     """A date in one of the source formats -> YYYY-MM-DD; the text as it was when no format fits."""
     for f in fmts:
@@ -113,6 +146,11 @@ def main(out_dir):
       CREATE TABLE finance (cin TEXT PRIMARY KEY, paidup REAL, revenue TEXT, networth TEXT, employees TEXT, charges INT,
         last_filing TEXT, incorporated TEXT) WITHOUT ROWID;
       CREATE TABLE arbitration (key TEXT, claimant TEXT, title TEXT, amount REAL, award_date TEXT, status TEXT, division TEXT);
+      CREATE TABLE state_awards (key TEXT, vendor TEXT, pan_type TEXT, title TEXT, dept TEXT, value REAL, po_date TEXT, tender_id TEXT);
+      CREATE TABLE courts (key TEXT, cnr TEXT, court TEXT, day TEXT, title TEXT);
+      CREATE TABLE docs (cin TEXT, url TEXT, host TEXT, captured TEXT, PRIMARY KEY (cin, url)) WITHOUT ROWID;
+      CREATE TABLE pq (id INTEGER PRIMARY KEY, house TEXT, day TEXT, ministry TEXT, subject TEXT, members TEXT, pdf TEXT);
+      CREATE TABLE pq_words (word TEXT, id INT, PRIMARY KEY (word, id)) WITHOUT ROWID;
     """)
     ws, mcp, hub = connect("ws_trideep"), connect("mcp"), connect("scrape_hub")
 
@@ -200,6 +238,19 @@ def main(out_dir):
     for i, cin, cname, status, strength in stream(mcp, "SELECT bidder_id, cin, company_name, company_status, strength FROM bidder_company"):
         if (k := ids.get(i, (None,))[0]) in firms:
             comp[(k, cin)] = (k, cin, cname, status, strength)
+    # firms with a company form in the name and no link yet: the MCA register entries of the same name key (at most 3)
+    form = re.compile(r"\b(?:limited|ltd|pvt|private|llp)\b", re.I)
+    want = {k for k, n in db.execute("SELECT key, name FROM firms") if form.search(n or "")} - {k for k, _ in comp}
+    have, mca, per = {c for _, c in comp}, {}, defaultdict(int)
+    for cin, cname, status, paid, reg in stream(connect("ws_ronik"), """SELECT cin, name, status, paidup_capital,
+                                                                         registration_date_iso::text FROM mca.f01_companies"""):
+        if cin in have:
+            mca[cin] = (paid, reg)
+        elif (k := name_key(cname)) in want and per[k] < 3:
+            per[k] += 1
+            comp[(k, cin)] = (k, cin, cname, status, "name (MCA register)")
+            mca[cin] = (paid, reg)
+    print(f"MCA register: {len(per):,} more firms linked", flush=True)
     db.executemany("INSERT INTO companies VALUES (?,?,?,?,?)", comp.values())
     cins = {c for _, c in comp}
     nclt = [r for r in stream(mcp, """SELECT cin, company_name, role, confidence, tribunal, bench, first_day::text,
@@ -258,7 +309,7 @@ def main(out_dir):
     agg = {}
     for code, buyer, amount, day in stream(hub, """SELECT bond, purchaser, amount, date FROM projects.myneta_bonds
                                                   WHERE side = 'purchase' AND purchaser_type = 'company'"""):
-        k = name_key(buyer)
+        k = bond_key(buyer)
         d = iso(day)
         a = agg.setdefault((k, party.get(code)), [k, buyer, party.get(code), 0, 0.0, d, d])
         a[3] += 1; a[4] += float(amount or 0)
@@ -302,10 +353,49 @@ def main(out_dir):
             fin.append((cin, rupees(paid), None if rev == "-" else rev, None if net == "-" else net, None if emp == "-" else emp,
                         int(ch) if (ch or "").isdigit() else None, filing, iso(m[1], ("%d %B %Y",)) if m else None))
     db.executemany("INSERT OR IGNORE INTO finance VALUES (?,?,?,?,?,?,?,?)", fin)
+    db.executemany("INSERT OR IGNORE INTO finance (cin, paidup, incorporated) VALUES (?,?,?)",   # MCA register where Infyner has none
+                   ((c, p, r) for c, (p, r) in mca.items()))
+    del mca
     arb = list(per_firm(stream(hub, """SELECT claimants, claimants, case_title, award_amount, award_date, current_status, division
                                       FROM projects.pwd_delhi_arbitration WHERE claimants <> ''"""), lambda r: [name_key(r[0])]))
     db.executemany("INSERT INTO arbitration VALUES (?,?,?,?,?,?,?)", arb)
     print(f"company finances {len(fin):,}, arbitrations {len(arb):,}", flush=True)
+
+    # Bihar state tender awards (the only state portal that names the vendor); the vendor PAN is left out
+    sta = list(per_firm(stream(hub, """SELECT vendor, vendor, vendor_pan_type, left(title, 150), dept, coalesce(po_value_rs, value_rs),
+                                             po_date::text, tender_id FROM mcp.state_tender WHERE vendor <> ''"""), lambda r: [name_key(r[0])]))
+    db.executemany("INSERT INTO state_awards VALUES (?,?,?,?,?,?,?,?)", sta)
+
+    # court cases: a firm is a party when one side of the title is its name (a name match: 'candidate')
+    assert parties("M/S ABC BUILDERS PVT LTD AND OTHERS versus STATE OF BIHAR & ORS.") == ["M/S ABC BUILDERS PVT LTD", "STATE OF BIHAR"]
+    assert bond_key("MEGHA ENGINEERING AND INFRASTRUCTURES LI MITED") == bond_key("MEGHA ENGINEERING & INFRASTRUCTURES LIMITED")
+    assert ORG.search("TIL LIMITED") and not ORG.search("ANIL KUMAR")
+    seen_cnr = set()
+    def court_rows():
+        for cnr, court, day, title in stream(mcp, "SELECT cnr, court, day::text, title FROM court_party"):
+            if cnr not in seen_cnr:
+                seen_cnr.add(cnr)
+                yield ([x for x in parties(title) if ORG.search(x)], cnr, court, day, title)   # firms only, not people
+    courts = list(per_firm(court_rows(), lambda r: {name_key(x) for x in r[0]} - {None}))
+    db.executemany("INSERT INTO courts VALUES (?,?,?,?,?)", courts)
+    del seen_cnr
+
+    # archived government pages and PDFs that print a company's CIN (an ID match: certain)
+    db.executemany("INSERT OR IGNORE INTO docs VALUES (?,?,?,?)", (r for r in stream(mcp,
+        "SELECT value, url, host, captured::text FROM doc_id WHERE kind = 'cin' AND url IS NOT NULL") if r[0] in cins))
+
+    # parliament questions since 2019, searchable by subject, ministry and member words
+    pqs, pw = [], set()
+    for house, day, ministry, subject, members, pdf in stream(hub, """SELECT house, date::text, ministry, subject, members, pdf
+                                                                   FROM mcp.pq WHERE date >= '2019-01-01'"""):
+        i = len(pqs) + 1
+        pqs.append((i, house, day, ministry, subject, ", ".join(members or []), (pdf or "").removeprefix("https://sansad.in/")))
+        pw.update((w, i) for w in words(f"{subject} {ministry} {' '.join(members or [])}"))
+    db.executemany("INSERT INTO pq VALUES (?,?,?,?,?,?,?)", pqs)
+    db.executemany("INSERT INTO pq_words VALUES (?,?)", pw)
+    print(f"Bihar awards {len(sta):,}, court cases {len(courts):,}, documents {db.execute('SELECT count(*) FROM docs').fetchone()[0]:,}, "
+          f"questions {len(pqs):,}", flush=True)
+    del pqs, pw
 
     # candidates (MyNeta affidavit summaries: public disclosures of people who stood for election)
     won = {(e, i) for e, i in stream(hub, "SELECT election, candidate_id FROM projects.myneta_candidates WHERE kind = 'winner'")}
@@ -332,6 +422,8 @@ def main(out_dir):
       CREATE INDEX wbank_key ON wbank (key);
       CREATE INDEX regulator_key ON regulator (key);
       CREATE INDEX arbitration_key ON arbitration (key);
+      CREATE INDEX state_awards_key ON state_awards (key);
+      CREATE INDEX courts_key ON courts (key);
       CREATE INDEX candidates_seat ON candidates (election, seat);
       CREATE INDEX buyers_org ON buyers (org);
       CREATE INDEX nclt_cin ON nclt (cin);
@@ -343,8 +435,9 @@ def main(out_dir):
         ("built", time.strftime("%Y-%m-%d")), ("single_base", str(base)), ("single_share", str(SINGLE_SHARE)),
         ("single_min", str(SINGLE_MIN)), ("repeat_share", str(REPEAT_SHARE)), ("repeat_min", str(REPEAT_MIN)),
         ("count_min", str(COUNT_MIN)), ("bad_status", ",".join(BAD_STATUS))]
-        + [("n_" + t, str(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0])) for t in ("firms", "buyers", "bans", "candidates")])
+        + [("n_" + t, str(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0])) for t in ("firms", "buyers", "bans", "candidates", "pq")])
     db.commit()
+    scrub(db)
     db.execute("VACUUM")
     db.close()
     print(f"done: {path} {os.path.getsize(path) / 1e6:.0f} MB in {time.monotonic() - t0:.0f} s", flush=True)

@@ -180,6 +180,7 @@
       <option value="p">Parties</option>
       <option value="x">Ban lists</option>
       <option value="c">CAG reports</option>
+      <option value="q">Parliament</option>
     </select>
     <input id="q" type="search" required minlength="3" maxlength="120" aria-label="Search words" autocomplete="off">
     <button type="submit">Search</button>
@@ -288,7 +289,8 @@ async function openDb(key) {
   META.bad_status = (META.bad_status || "").split(",");
   $("#foot").innerHTML = `Data built on ${esc(META.built)}. Sources: tender portals (GePNIC, state portals, GeM), the MCA company
     register, company filings of GeM sellers, NCLT, contractor registers, PMGSY and MPLADS works, CAG, PSU and state ban lists,
-    PWD Delhi arbitrations, the World Bank, RBI, SEBI, the SBI electoral bond disclosure, party contribution reports (Form 24A)
+    PWD Delhi arbitrations, the Bihar e-procurement portal, court judgments, archived government documents, Parliament questions,
+    the World Bank, RBI, SEBI, the SBI electoral bond disclosure, party contribution reports (Form 24A)
     and candidate affidavits (MyNeta). Firms and people in public roles only: no PAN, no address, no private person.
     A sign is an indicator to check, not a finding. The data is encrypted; your code unlocks it in this browser only.`;
 }
@@ -532,7 +534,7 @@ async function firm(key) {
   const [f] = await q("SELECT * FROM firms WHERE key = ?", [key]);
   if (!f) { status.textContent = "No firm with this key."; view.innerHTML = ""; return; }
   const by = (sql) => q(sql, [key]);
-  const [names, buyers, pairs, awards, companies, contractors, roads, mplads, bans, bonds, donations, wbank, regulator, arbitration] = await Promise.all([
+  const [names, buyers, pairs, awards, companies, contractors, roads, mplads, bans, bonds, donations, wbank, regulator, arbitration, state, courts] = await Promise.all([
     by("SELECT name FROM firm_names WHERE key = ?"),
     by(`SELECT b.*, fb.awards AS fa, fb.value AS fv FROM firm_buyers fb JOIN buyers b ON b.id = fb.buyer WHERE fb.key = ?`),
     by("SELECT * FROM cobids WHERE key = ? ORDER BY rank"),
@@ -547,16 +549,20 @@ async function firm(key) {
     by("SELECT * FROM wbank WHERE key = ? ORDER BY signed DESC"),
     by("SELECT * FROM regulator WHERE key = ? ORDER BY day DESC"),
     by("SELECT * FROM arbitration WHERE key = ? ORDER BY award_date DESC"),
+    by("SELECT * FROM state_awards WHERE key = ? ORDER BY po_date DESC"),
+    by("SELECT * FROM courts WHERE key = ? ORDER BY day DESC"),
   ]);
   buyers.sort((a, b) => b.fa - a.fa || b.fv - a.fv);
   const cins = companies.map((c) => c.cin);
-  const [nclt, fin] = cins.length ? await Promise.all([
+  const [nclt, fin, docs] = cins.length ? await Promise.all([
     q(`SELECT * FROM nclt WHERE cin IN ${inList(cins)} ORDER BY last_day DESC`, cins),
-    q(`SELECT * FROM finance WHERE cin IN ${inList(cins)}`, cins)]) : [[], []];
+    q(`SELECT * FROM finance WHERE cin IN ${inList(cins)}`, cins),
+    q(`SELECT * FROM docs WHERE cin IN ${inList(cins)} ORDER BY captured DESC LIMIT 30`, cins)]) : [[], [], []];
   const cname = Object.fromEntries(companies.map((c) => [c.cin, c.name]));
   const finance = fin.map((x) => ({ ...x, name: cname[x.cin] }));
   current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies, finance, nclt, contractors,
-    road_works: roads, mplads_works: mplads, bans, bonds, donations, world_bank_contracts: wbank, regulator, arbitration };
+    road_works: roads, mplads_works: mplads, bans, bonds, donations, world_bank_contracts: wbank, regulator, arbitration,
+    bihar_awards: state, court_cases: courts, documents: docs };
   current.signs = firmSigns(current);
   status.textContent = "";
   document.title = `${f.name}: S1D Investigate`;
@@ -611,7 +617,7 @@ async function firm(key) {
       { h: "Net worth", f: (r) => esc(r.networth || "–") },
       { h: "Open charges", n: 1, f: (r) => num(r.charges) },
       { h: "Last filing", d: 1, f: (r) => esc(r.last_filing || "–") },
-    ]), "From the MCA filings that Infyner shows for GeM sellers. Revenue and net worth come in bands.")}
+    ]), "From the MCA register, and the MCA filings that Infyner shows for GeM sellers. Revenue and net worth come in bands.")}
     ${section("Electoral bonds", table(bonds, [
       { h: "Buyer", f: (r) => esc(r.name) },
       { h: "Cashed by", f: (r) => partyLink(r.party) },
@@ -644,6 +650,20 @@ async function firm(key) {
       { h: "Award date", d: 1, f: (r) => esc(r.award_date || "–") },
       { h: "Status", f: (r) => esc(r.status || "–") },
     ]), "Contract disputes that a contractor took to arbitration. Matched by the claimant name.")}
+    ${section("Bihar state tenders", table(state, [
+      { h: "Date", d: 1, f: (r) => esc(r.po_date || "–") },
+      { h: "Work", f: (r) => esc(r.title || r.tender_id) + sub(join(r.dept, r.tender_id)) },
+      { h: "Order value", n: 1, f: (r) => inr(r.value) },
+    ]), "Purchase orders on the Bihar e-procurement portal that name this vendor. At most 20.")}
+    ${section("Court cases", table(courts, [
+      { h: "Date", d: 1, f: (r) => esc(r.day || "–") },
+      { h: "Case", f: (r) => esc(r.title) + sub(join(r.court, r.cnr)) },
+    ]), "Cases where one side of the title is this name. A name match: check the parties in the judgment. At most 20.")}
+    ${section("Government documents that print the CIN", table(docs, [
+      { h: "Document", f: (r) => `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.url.replace(/^https?:\/\//, "").slice(0, 90))}</a>` },
+      { h: "Site", f: (r) => esc(r.host) },
+      { h: "Captured", d: 1, f: (r) => esc(r.captured || "–") },
+    ]), "Pages and PDFs of government sites that contain the company identity number. An ID match. At most 30.")}
     ${section("Contractor registers", table(contractors, [
       { h: "Name", f: (r) => esc(r.name) },
       { h: "List", f: (r) => esc(join(r.list, r.class)) },
@@ -753,7 +773,8 @@ async function candidate(id) {
   const [sql, args] = ws.length ? wordFilter("cand_words", "id", ws) : ["SELECT NULL", []];
   const same = (await q(`SELECT * FROM candidates WHERE id IN (${sql}) AND id <> ?`, [...args, c.id]))
     .filter((r) => r.name.toLowerCase() === c.name.toLowerCase());
-  current = { candidate: c, same_name: same };
+  const questions = c.won ? await memberQuestions(c.name) : [];
+  current = { candidate: c, same_name: same, parliament_questions: questions };
   status.textContent = "";
   document.title = `${c.name}: S1D Investigate`;
   view.innerHTML = `
@@ -765,7 +786,8 @@ async function candidate(id) {
       A declared case is not a conviction.</p>
     ${downloadButton("candidate-" + c.id)}
     <p>${link({ s: c.election + "|" + c.seat }, "All candidates of this seat in this election")}</p>
-    ${section("Other elections with the same name", table(same, candCols(true)), "A name match: it can be another person.")}`;
+    ${section("Other elections with the same name", table(same, candCols(true)), "A name match: it can be another person.")}
+    ${section("Questions in Parliament by this name", pqTable(questions), "Lok Sabha and Rajya Sabha questions since 2019 where a member has this name. A name match. At most 50.")}`;
 }
 async function seat(key) {
   const [e, s] = key.split("|");
@@ -873,7 +895,7 @@ function intro() {
         <p class="lede">One search joins the records that India publishes in many places: who won the contract, who else bid,
           which list banned the firm, which party cashed its electoral bonds, and what the candidates declared.</p>
         <div class="counts">
-          ${[["n_firms", "firms that bid or won"], ["n_buyers", "government buyers"], ["n_bans", "ban list entries"], ["n_candidates", "candidacies"]]
+          ${[["n_firms", "firms that bid or won"], ["n_buyers", "government buyers"], ["n_bans", "ban list entries"], ["n_candidates", "candidacies"], ["n_pq", "questions in Parliament"]]
             .filter(([k]) => META[k]).map(([k, t]) => `<div><b data-count="${Number(META[k])}">0</b><span>${t}</span></div>`).join("")}
         </div>
       </div>
@@ -881,12 +903,13 @@ function intro() {
     </section>
     <h3>What each search finds</h3>
     <ul class="scopes">
-      <li><b>Firms:</b> awards, buyers, co-bidders, ban lists, company status and finances, electoral bonds, party donations, NCLT, RBI and SEBI orders, arbitration, World Bank contracts, contractor registers, road and MPLADS works.</li>
+      <li><b>Firms:</b> awards, buyers, co-bidders, ban lists, company status and finances, electoral bonds, party donations, NCLT, RBI and SEBI orders, arbitration, World Bank contracts, contractor registers, road and MPLADS works, Bihar state tenders, court cases, government documents that print its CIN.</li>
       <li><b>Buyers:</b> awards, one-bid awards, the firms that win, other offices, CAG audits.</li>
       <li><b>Candidates:</b> the assets, liabilities and criminal cases that each candidate declared, and every candidate of a seat.</li>
       <li><b>Parties:</b> the companies that bought the bonds it cashed and the organisations that donated, with the ones that also won tenders.</li>
       <li><b>Ban lists:</b> PSU, state medical corporation and World Bank debarments, with awards during the ban.</li>
       <li><b>CAG reports:</b> audit reports by title words.</li>
+      <li><b>Parliament:</b> Lok Sabha and Rajya Sabha questions since 2019, by subject, ministry or member. A winner's page lists the questions of members with that name.</li>
     </ul>
     <p class="note">The data is one encrypted file on this site. Your browser reads and decrypts only the parts it needs,
       and keeps them for the next visit. Sources are matched by name, so each link is a candidate to check.</p>`;
@@ -894,10 +917,34 @@ function intro() {
   countUp();
 }
 
+// ---- parliament questions (since 2019) ------------------------------------------------------------------------------
+const pqTable = (rows) => table(rows, [
+  { h: "Date", d: 1, f: (r) => esc(r.day || "–") },
+  { h: "Question", f: (r) => (r.pdf ? `<a href="https://sansad.in/${esc(r.pdf)}" rel="noopener noreferrer" target="_blank">${esc(r.subject)}</a>` : esc(r.subject)) + sub(join(r.ministry, r.house)) },
+  { h: "Asked by", f: (r) => esc(r.members || "–") },
+]);
+async function pqRows(ws, limit) {
+  const [sql, args] = wordFilter("pq_words", "id", ws);
+  return q(`SELECT * FROM pq WHERE id IN (${sql} LIMIT 2000) ORDER BY day DESC LIMIT ${limit}`, args);
+}
+async function memberQuestions(name) {
+  const ws = searchWords(name);
+  if (!ws.length) return [];
+  const want = ws.join(" ");
+  return (await pqRows(ws, 200)).filter((r) => r.members.split(", ").some((m) => searchWords(m).join(" ") === want)).slice(0, 50);
+}
+async function pqSearch(text) {
+  const ws = searchWords(text);
+  const rows = ws.length ? await pqRows(ws, 100) : [];
+  current = { parliament_questions: rows };
+  status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} questions for "${text}". Newest first.` : `No question matches "${text}".`;
+  view.innerHTML = pqTable(rows);
+}
+
 // ---- routing -----------------------------------------------------------------------------------------------------
 const placeholders = { f: "Firm name, for example: dilip buildcon", b: "Buyer or office, for example: public works",
-  k: "Candidate name", p: "Party name, for example: samithi", x: "Firm or list, for example: bhel", c: "Report words, for example: highways" };
-const search = { f: firmSearch, b: buyerSearch, k: candSearch, p: partySearch, x: banSearch, c: cagSearch };
+  k: "Candidate name", p: "Party name, for example: samithi", x: "Firm or list, for example: bhel", c: "Report words, for example: highways", q: "Subject, ministry or member, for example: coal block" };
+const search = { f: firmSearch, b: buyerSearch, k: candSearch, p: partySearch, x: banSearch, c: cagSearch, q: pqSearch };
 $("#mode").addEventListener("change", (e) => ($("#q").placeholder = placeholders[e.target.value]));
 $("#q").placeholder = placeholders.f;
 

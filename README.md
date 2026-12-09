@@ -26,6 +26,14 @@ one HTML page and one SQLite file. The browser reads only the parts of the file 
 - **CAG reports:** search by title words.
 - **Company finances** (GeM seller profiles): paid-up capital, revenue and net worth bands, employees, charges, last filing.
 - **Arbitration** (PWD Delhi): claims of a firm against a buyer, with amount, award date and status.
+- **Bihar state tenders**: purchase orders on the Bihar e-procurement portal that name the vendor (PAN left out).
+- **Court cases**: High Court and Supreme Court cases where one side of the title is the firm's name and has an
+  organisation word. A name match. The full court data needs the `graph` database.
+- **Government documents**: archived pages and PDFs of government sites that print the company's CIN (an ID match).
+- **Company register**: firms with Ltd or Pvt in the name and no other link get the MCA register entries of the same name
+  (at most 3), with paid-up capital and registration date.
+- **Parliament**: Lok Sabha and Rajya Sabha questions since 2019, by subject, ministry or member; a winner's page lists
+  the questions of members with the same name.
 - The firm page also shows its bans, electoral bonds, party donations, RBI and SEBI orders and World Bank contracts.
 - **Warning signs:**
   - the OpenProcure rules: single-bid awards, repeat winner, low and high awards against the estimate, frequent co-bidders;
@@ -42,7 +50,7 @@ Firms are matched across sources by name. Each link is a candidate, and a common
 ## What it does not do
 
 - It does not look up private individuals.
-- It contains no PAN, no PIN code, no address, no MPLADS person-vendors and no personal identifiers. `export.py` leaves them out.
+- It contains no PAN (`scrub()` also removes PAN numbers that source titles print), no PIN code, no address, no MPLADS person-vendors and no personal identifiers. `export.py` leaves them out.
 - It keeps only companies and organisations from the bond, donation and World Bank lists. Rows of individuals are left out, not hashed:
   a hash of a name gives no protection, because anyone can hash a list of names and compare.
 - It does not contain voter rolls (the ECI project data) or candidates' relatives. These are records of private persons.
@@ -106,7 +114,7 @@ The page uses sql.js-httpvfs 0.8.12 (Apache-2.0, in `site/sql-httpvfs/`).
 
 ## Limits
 
-- The site is about 845 MB of the 1 GB Pages limit. A bigger build needs fewer awards per firm (`AWARDS` in `export.py`).
+- The site is about 922 MB of the 1 GB Pages limit. `BENCHMARK.md` compares the site with the s1d MCP server. A bigger build needs fewer awards per firm (`AWARDS` in `export.py`).
 - Firm search uses the longest word of the query and that word's 300 biggest firms. A small firm with a common word can
   be missed: search for a distinct word of its name.
 - Values come from the portals as published. Some portal records have unit errors, which make totals too high.
