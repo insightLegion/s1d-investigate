@@ -5,9 +5,15 @@
 Reads ws_trideep (op.*, built by OpenProcure etl/bidders.py), the mcp database (bidder -> company links, NCLT cases)
 and scrape_hub mcp.* (contractor lists, PMGSY roads, MPLADS works, CAG reports).
 Every server query is a plain streamed read: no sort or hash on the server (its temp disk is small; see README).
-Left out on purpose: PAN numbers, PIN codes, MPLADS person_vendors, person_pan: personal identifiers."""
+It also reads ban lists (ws_trideep contractor_registration.*, medproc.*), and from scrape_hub projects.*: the World Bank
+debarment list and India contracts, RBI penalties, SEBI orders, electoral bonds, party donations (Form 24A) and the
+candidate affidavit summaries (MyNeta).
+Left out on purpose: PAN numbers, PIN codes, addresses, MPLADS person_vendors, person_pan, bond and donation rows of
+individuals, World Bank debarments of individuals, contract descriptions (they name land owners), candidates' relatives,
+voter rolls: personal data of private persons."""
 import heapq
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -34,6 +40,19 @@ def words(name):
     while len(w) > 1 and w[-1] in _FORM:
         w.pop()
     return {x for x in w if len(x) >= 3 and x not in STOP and not x.isdigit()}
+
+
+def iso(day, fmts=("%d/%b/%Y", "%b %d, %Y", "%B %d, %Y", "%d-%b-%Y", "%Y-%m-%d")):
+    """A date in one of the source formats -> YYYY-MM-DD; the text as it was when no format fits."""
+    for f in fmts:
+        try:
+            return time.strftime("%Y-%m-%d", time.strptime((day or "").strip(), f))
+        except ValueError:
+            pass
+    return day or None
+
+
+assert iso("09/May/2019") == "2019-05-09" and iso("May 15, 2026") == "2026-05-15" and iso("07-Jul-2023") == "2023-07-07"
 
 
 def stream(conn, q, args=None, n=20000):
@@ -82,6 +101,15 @@ def main(out_dir):
       CREATE TABLE mplads (key TEXT, mp TEXT, house TEXT, state TEXT, constituency TEXT, work TEXT, agency TEXT,
         sanctioned REAL, actual REAL, sanctioned_on TEXT, completed INT);
       CREATE TABLE cag (id INTEGER PRIMARY KEY, title TEXT, type TEXT, sector TEXT, tabled TEXT, url TEXT);
+      CREATE TABLE bans (key TEXT, list TEXT, org TEXT, firm TEXT, ban_from TEXT, ban_upto TEXT, reason TEXT,
+        wins_during INT, value_during REAL);
+      CREATE TABLE bonds (key TEXT, name TEXT, party TEXT, n INT, amount REAL, first_on TEXT, last_on TEXT);
+      CREATE TABLE donations (key TEXT, name TEXT, party TEXT, fy TEXT, n INT, amount REAL);
+      CREATE TABLE wbank (key TEXT, supplier TEXT, project TEXT, method TEXT, amount_usd REAL, signed TEXT);
+      CREATE TABLE regulator (key TEXT, regulator TEXT, day TEXT, title TEXT, amount REAL, url TEXT);
+      CREATE TABLE candidates (id INTEGER PRIMARY KEY, election TEXT, name TEXT, party TEXT, seat TEXT, won INT,
+        assets REAL, liabilities REAL, cases INT, education TEXT);
+      CREATE TABLE cand_words (word TEXT, id INT, PRIMARY KEY (word, id)) WITHOUT ROWID;
     """)
     ws, mcp, hub = connect("ws_trideep"), connect("mcp"), connect("scrape_hub")
 
@@ -202,7 +230,86 @@ def main(out_dir):
     db.executemany("INSERT INTO cag (title, type, sector, tabled, url) VALUES (?,?,?,?,?)",
                    stream(hub, "SELECT title, type, sector, tabled, url FROM mcp.cag_report"))
 
+    # ban and debarment lists (all rows: they are short); wins during a ban from the matching tables built in ws_trideep
+    during = {(r[0], r[1], r[2], str(r[3])): (r[4], r[5]) for r in stream(ws, """
+        SELECT source, org, firm, ban_from, wins_during_ban, value_during_ban FROM contractor_registration.banned_bidder_matches""")}
+    bans = [(name_key(f), src.removeprefix("list:"), org, f, str(fr or ""), str(up or ""), reason, *during.get((src, org, f, str(fr)), (None, None)))
+            for src, org, f, fr, up, reason in stream(ws, "SELECT source, org, firm, ban_from, ban_upto, reason FROM contractor_registration.banned_firms")]
+    med = {(r[0], r[1], str(r[2])[:10]): r[3] for r in stream(ws, """
+        SELECT list, firm, d_from, count(*) FROM medproc.awards_during_debarment GROUP BY 1, 2, 3""")}   # 1k rows: no sort to speak of
+    bans += [(name_key(f), lst, lst.split("-")[0].upper(), f, str(fr or "")[:10], str(up or "")[:10], reason, med.get((lst, f, str(fr or "")[:10])), None)
+             for lst, f, fr, up, reason in stream(ws, "SELECT list, firm, d_from, d_upto, reason FROM medproc.blacklist_periods")]
+    bans += [(name_key(n), "world-bank", "World Bank", n, fr, up, grounds, None, None) for n, fr, up, grounds in stream(hub, """
+        SELECT name, from_date, to_date, grounds FROM projects.world_bank_debarred WHERE country ILIKE 'india%' AND type = 'firm'""")]
+    # one ban can come from two of our tables (RMSC is in both): keep one per firm and end date, the one with more detail
+    best = {}
+    for r in bans:
+        k = (r[0], r[5])
+        if k not in best or (bool(r[4]), r[7] or 0) > (bool(best[k][4]), best[k][7] or 0):
+            best[k] = r
+    bans = list(best.values())
+    db.executemany("INSERT INTO bans VALUES (?,?,?,?,?,?,?,?,?)", bans)
+
+    # electoral bonds bought by companies (SBI disclosure), joined to the party that cashed each bond by its number
+    party = {code: p for code, p in stream(hub, "SELECT bond, data->>'party' FROM projects.myneta_bonds WHERE side = 'redeem'")}
+    agg = {}
+    for code, buyer, amount, day in stream(hub, """SELECT bond, purchaser, amount, date FROM projects.myneta_bonds
+                                                  WHERE side = 'purchase' AND purchaser_type = 'company'"""):
+        k = name_key(buyer)
+        d = iso(day)
+        a = agg.setdefault((k, party.get(code)), [k, buyer, party.get(code), 0, 0.0, d, d])
+        a[3] += 1; a[4] += float(amount or 0)
+        if d:
+            a[5], a[6] = min(a[5] or d, d), max(a[6] or d, d)
+    db.executemany("INSERT INTO bonds VALUES (?,?,?,?,?,?,?)", agg.values())
+
+    # party donations over Rs 20,000 (Form 24A) by organisations
+    agg = {}
+    for donor, p, fy, amount in stream(hub, """SELECT donor, party, fy, amount FROM projects.myneta_party
+                                              WHERE donor IS NOT NULL AND list IS NULL AND data->>'donor_type' = 'organisation'"""):
+        k = name_key(donor)
+        a = agg.setdefault((k, p, fy), [k, donor, p, fy, 0, 0.0])
+        a[4] += 1; a[5] += float(amount or 0)
+    db.executemany("INSERT INTO donations VALUES (?,?,?,?,?,?)", agg.values())
+
+    # World Bank financed contracts in India (supplier, project, method, value; no description), RBI penalties, SEBI orders
+    db.executemany("INSERT INTO wbank VALUES (?,?,?,?,?,?)", ((*r[:5], iso(r[5])) for r in per_firm(stream(hub, """
+        SELECT supplier, supplier, project_name, procurement_method, amount_usd, signing_date FROM projects.world_bank_contracts_india
+        WHERE supplier IS NOT NULL"""), lambda r: [name_key(r[0])])))
+    dated = lambda rows: ((k, reg, iso(d), *rest) for k, reg, d, *rest in rows)   # noqa: E731
+    db.executemany("INSERT INTO regulator VALUES (?,?,?,?,?,?)", dated(per_firm(stream(hub, """
+        SELECT entity, 'RBI', order_date, title, amount_inr, url FROM projects.rbi_enforcement"""), lambda r: [name_key(r[0])])))
+    matter = re.compile(r"in the matter of (?:m/s\.?\s*)?(.+?)(?:\s+(?:and|&)\s+|\s*[-–(,]|$)", re.I)
+    for proj in ("sebi_orders_wtm", "sebi_orders_ao", "sebi_orders_settlement_board", "sebi_orders_sat"):
+        db.executemany("INSERT INTO regulator VALUES (?,?,?,?,?,?)", dated(per_firm(stream(hub, f"""
+            SELECT title, 'SEBI', date, title, NULL, coalesce(pdf_url, url) FROM projects.{proj}"""),
+            lambda r: [name_key(m[1])] if (m := matter.search(r[0] or "")) else [])))
+
+    # candidates (MyNeta affidavit summaries: public disclosures of people who stood for election)
+    won = {(e, i) for e, i in stream(hub, "SELECT election, candidate_id FROM projects.myneta_candidates WHERE kind = 'winner'")}
+    seen, cands, cw = set(), [], []
+    for e, i, n, p, seat, assets, liab, cases, edu in stream(hub, """
+            SELECT election, candidate_id, name, party, constituency, assets, liabilities, criminal_cases, education
+            FROM projects.myneta_candidates WHERE kind IN ('candidate', 'winner')"""):
+        if (e, i) in seen or not n:
+            continue
+        seen.add((e, i))
+        cid = len(cands) + 1
+        cands.append((cid, e, n, p, seat, int((e, i) in won), assets, liab, cases, edu))
+        cw.extend((w, cid) for w in words(n))
+    db.executemany("INSERT INTO candidates VALUES (?,?,?,?,?,?,?,?,?,?)", cands)
+    db.executemany("INSERT OR IGNORE INTO cand_words VALUES (?,?)", cw)
+    print(f"bans {len(bans):,}, candidates {len(cands):,}", flush=True)
+
     db.executescript("""
+      CREATE INDEX bans_key ON bans (key);
+      CREATE INDEX bonds_key ON bonds (key);
+      CREATE INDEX bonds_party ON bonds (party COLLATE NOCASE);
+      CREATE INDEX donations_key ON donations (key);
+      CREATE INDEX donations_party ON donations (party COLLATE NOCASE);
+      CREATE INDEX wbank_key ON wbank (key);
+      CREATE INDEX regulator_key ON regulator (key);
+      CREATE INDEX candidates_seat ON candidates (election, seat);
       CREATE INDEX buyers_org ON buyers (org);
       CREATE INDEX nclt_cin ON nclt (cin);
       CREATE INDEX contractors_key ON contractors (key);
@@ -212,7 +319,8 @@ def main(out_dir):
     db.executemany("INSERT INTO meta VALUES (?,?)", [
         ("built", time.strftime("%Y-%m-%d")), ("single_base", str(base)), ("single_share", str(SINGLE_SHARE)),
         ("single_min", str(SINGLE_MIN)), ("repeat_share", str(REPEAT_SHARE)), ("repeat_min", str(REPEAT_MIN)),
-        ("count_min", str(COUNT_MIN)), ("bad_status", ",".join(BAD_STATUS))])
+        ("count_min", str(COUNT_MIN)), ("bad_status", ",".join(BAD_STATUS))]
+        + [("n_" + t, str(db.execute(f"SELECT count(*) FROM {t}").fetchone()[0])) for t in ("firms", "buyers", "bans", "candidates")])
     db.commit()
     db.execute("VACUUM")
     db.close()

@@ -1,83 +1,125 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>S1D Investigate: public procurement records</title>
+<title>S1D Investigate: follow public money in India</title>
+<meta name="description" content="Firms, buyers, ban lists, electoral bonds, party donations and candidates, from public records of India.">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:,">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
 <style>
+  /* The look of The ECI Project and OpenProcure (S1D Labs brand): paper and night, navy ink, saffron marks. */
   :root {
-    --bg:#fbfcfd; --ink:#1c232b; --ink-2:#56616d; --line:#dde3e8; --soft:#f0f3f6;
-    --accent:#0b6476; --warn-ink:#7a4700; --warn-bg:#fff3dc; --warn-line:#e7b866; --focus:#1a73c9;
+    --paper:#e2e3df; --sheet:#f0f0ec; --ink:#17181b; --ink-2:#4b4d54; --line:#c3c4be;
+    --navy:#121641; --saffron:#FB8849; --saffron-d:#a84a12; --red:#9e3426; --blue:#2f5aa8;
+    --hl-saff:rgba(251,136,73,.42);
+    --head:Mukta,"Public Sans",system-ui,sans-serif; --sans:"Public Sans",system-ui,sans-serif;
+    --type:"Courier Prime",ui-monospace,monospace; --deva:"Tiro Devanagari Hindi","Noto Serif Devanagari",serif;
+    --gut:max(20px,3.6vw); color-scheme:light;
   }
-  @media (prefers-color-scheme: dark) { :root {
-    --bg:#15191e; --ink:#e4e8ec; --ink-2:#9ba6b1; --line:#2c343d; --soft:#1d2329;
-    --accent:#6fc6d6; --warn-ink:#f1c47a; --warn-bg:#2a2214; --warn-line:#7a5a24; --focus:#7ab8ff;
-  } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink);
-    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 96px; }
-  header.top { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom: 14px; }
-  header.top h1 { font-size: 20px; margin:0; }
-  header.top h1 a { color:inherit; text-decoration:none; }
-  .muted { color: var(--ink-2); }
-  .small { font-size: 13px; }
-  form.search { display:grid; grid-template-columns: auto 1fr auto; gap:8px; margin: 0 0 6px; }
-  select, input, button { font: inherit; color: var(--ink); background: var(--bg); border:1px solid var(--line); border-radius:6px; padding:9px 12px; }
-  button { background: var(--accent); color: var(--bg); border-color: transparent; font-weight: 600; cursor: pointer; }
-  button.plain { background: none; color: var(--accent); border-color: var(--line); font-weight: 500; padding: 5px 10px; font-size: 14px; }
-  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  a { color: var(--accent); }
-  .status { min-height: 1.5em; margin: 6px 0 18px; font-size: 14px; }
-  .err { color: #c0392b; }
-  h2 { font-size: 22px; margin: 8px 0 4px; line-height: 1.25; overflow-wrap: anywhere; }
-  h3 { font-size: 16px; margin: 32px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .facts { display:grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px 20px; margin: 16px 0; }
-  .facts div b { display:block; font-size: 20px; white-space: nowrap; }
-  .facts div span { font-size: 13px; color: var(--ink-2); }
-  .sign { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 14px; margin: 0 0 8px; border-radius: 0 6px 6px 0; }
-  .sign b { color: var(--warn-ink); }
-  .note { background: var(--soft); padding: 10px 14px; border-radius: 6px; font-size: 14px; color: var(--ink-2); margin: 10px 0; }
-  .scroll { overflow-x: auto; }
-  table { width:100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-  td.n, th.n, td.d { text-align: right; white-space: nowrap; }
-  td.d { text-align: left; }
-  .tag { display:inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--ink-2); }
-  .tag.bad { background: var(--warn-bg); color: var(--warn-ink); }
-  .names { margin: 4px 0 0; padding: 0; list-style: none; display:flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--ink-2); }
-  .intro { max-width: 68ch; }
-  .intro li { margin-bottom: 4px; }
-  footer { margin-top: 48px; font-size: 13px; color: var(--ink-2); }
-  @media (max-width: 560px) {
-    form.search { grid-template-columns: 1fr auto; }
-    form.search select { grid-column: 1 / -1; }
-    h2 { font-size: 19px; }
+  [data-theme=night] {
+    --paper:#15161c; --sheet:#1d1f26; --ink:#ece7da; --ink-2:#c2bdaf; --line:#3b3d46;
+    --navy:#ffe2a0; --saffron-d:#ffa56b; --red:#f08a7a; --blue:#9bbcf5; --hl-saff:rgba(251,136,73,.5); color-scheme:dark;
+  }
+  [data-theme=night] .for-paper, [data-theme=paper] .for-night { display:none; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 16px/1.55 var(--sans); font-variant-numeric:tabular-nums; }
+  a { color:var(--ink); text-decoration-color:var(--saffron); text-decoration-thickness:2px; text-underline-offset:3px; }
+  a:hover { background:var(--hl-saff); }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  ::selection { background:var(--hl-saff); }
+
+  .top { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:18px; padding:12px var(--gut);
+    background:var(--paper); border-bottom:1px solid var(--line); }
+  .logo { display:inline-flex; line-height:0; } .logo:hover { background:none; }
+  .logo img { height:24px; width:auto; }
+  .name { font:400 15px/1 var(--type); letter-spacing:.06em; color:var(--ink-2); text-decoration:none; }
+  .mode { margin-left:auto; display:flex; border:1.5px solid var(--ink); }
+  .mode button { all:unset; cursor:pointer; font:700 14px/1 var(--type); padding:7px 10px; }
+  .mode button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+  .mode button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+  main { max-width:1080px; margin:0 auto; padding:28px var(--gut) 96px; }
+  .kicker { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:0 0 10px; font:400 14px/1.3 var(--type); color:var(--ink-2); }
+  .kicker .hi { font:500 22px/1.2 var(--deva); color:var(--ink); }
+  .big { font:800 clamp(32px,4.4vw,56px)/1.06 var(--head); color:var(--navy); margin:0 0 16px; max-width:18ch; letter-spacing:-.01em; text-wrap:balance; }
+  .lede { max-width:62ch; color:var(--ink-2); margin:0 0 22px; }
+  .counts { display:flex; flex-wrap:wrap; gap:18px 36px; margin:22px 0 8px; }
+  .counts b { display:block; font:800 clamp(28px,3vw,40px)/1 var(--head); color:var(--navy); }
+  .counts span { font-size:14px; color:var(--ink-2); }
+
+  form.search { display:grid; grid-template-columns:auto 1fr auto; gap:0; border:1.5px solid var(--ink); background:var(--sheet); margin:0 0 6px; }
+  form.search select, form.search input { font:inherit; color:inherit; background:none; border:0; padding:11px 12px; min-width:0; }
+  form.search select { border-right:1.5px solid var(--ink); font:700 15px/1 var(--type); }
+  form.search select option { background:var(--sheet); }
+  form.search button { all:unset; cursor:pointer; font:700 15px/1 var(--type); padding:0 18px; background:var(--ink); color:var(--paper); }
+  form.search button:hover { background:var(--saffron); color:#17181b; }
+  form.search button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .status { min-height:1.5em; margin:8px 0 18px; font:400 14px/1.4 var(--type); color:var(--ink-2); }
+  .err { color:var(--red); }
+
+  h2 { font:800 clamp(24px,3vw,34px)/1.12 var(--head); color:var(--navy); margin:12px 0 4px; overflow-wrap:anywhere; }
+  .sub { color:var(--ink-2); margin:0; }
+  h3 { font:700 20px/1.2 var(--head); margin:36px 0 6px; padding-top:14px; border-top:1.5px solid var(--ink); }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:14px 24px; margin:18px 0; }
+  .facts b { display:block; font:700 22px/1.15 var(--head); white-space:nowrap; }
+  .facts span { font-size:13px; color:var(--ink-2); }
+  .sign { background:var(--sheet); border-left:5px solid var(--saffron); padding:10px 14px; margin:0 0 8px; }
+  .sign b { font-family:var(--head); font-size:17px; }
+  .note { font-size:14px; color:var(--ink-2); max-width:75ch; }
+  .tool { all:unset; cursor:pointer; font:700 14px/1 var(--type); padding:7px 10px; border:1.5px solid var(--ink); }
+  .tool:hover { background:var(--hl-saff); }
+  .tool:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; background:var(--sheet); }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font:700 13px/1.2 var(--type); color:var(--ink-2); white-space:nowrap; background:var(--paper); }
+  td.n, th.n { text-align:right; white-space:nowrap; } td.d { white-space:nowrap; }
+  .sm { font-size:13px; color:var(--ink-2); }
+  .tag { font:700 12px/1 var(--type); padding:3px 6px; border:1px solid var(--line); white-space:nowrap; }
+  .tag.bad { border-color:var(--saffron-d); color:var(--saffron-d); }
+  .names { margin:6px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; color:var(--ink-2); }
+  .scopes { columns:2 300px; gap:32px; padding-left:18px; max-width:900px; }
+  .scopes li { margin-bottom:6px; break-inside:avoid; }
+  footer { margin-top:56px; padding-top:14px; border-top:1px solid var(--line); font-size:13px; color:var(--ink-2); max-width:80ch; }
+  @media (max-width:560px) {
+    .name { display:none; }
+    form.search { grid-template-columns:1fr auto; }
+    form.search select { grid-column:1 / -1; border-right:0; border-bottom:1.5px solid var(--ink); }
+    form.search button { padding:0 14px; }
   }
 </style>
 </head>
 <body>
+<header class="top">
+  <a class="logo" href="./" aria-label="S1D Investigate, start page">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">S1D INVESTIGATE</a>
+  <div class="mode" role="group" aria-label="Colour mode">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
 <main>
-  <header class="top">
-    <h1><a href="./">S1D Investigate</a></h1>
-    <span class="muted small">Public procurement records of India, from one file in your browser</span>
-  </header>
-
   <form class="search" id="search" role="search">
     <select id="mode" aria-label="What to search">
       <option value="f">Firms</option>
       <option value="b">Buyers</option>
+      <option value="k">Candidates</option>
+      <option value="p">Parties</option>
+      <option value="x">Ban lists</option>
       <option value="c">CAG reports</option>
     </select>
-    <input id="q" type="search" required minlength="3" maxlength="120" placeholder="Firm name, for example: dilip buildcon" aria-label="Search words" autocomplete="off">
+    <input id="q" type="search" required minlength="3" maxlength="120" aria-label="Search words" autocomplete="off">
     <button type="submit">Search</button>
   </form>
   <p class="status" id="status" role="status" aria-live="polite">Loading the database…</p>
   <div id="view"></div>
-
   <footer id="foot"></footer>
 </main>
 
@@ -87,6 +129,14 @@
 const $ = (s) => document.querySelector(s);
 const view = $("#view"), status = $("#status");
 let db, META = {};
+
+// ---- colour mode -------------------------------------------------------------------------------------------------
+function setMode(m) {
+  document.documentElement.dataset.theme = m;
+  document.querySelectorAll(".mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+}
+document.querySelectorAll(".mode button").forEach((b) => b.addEventListener("click", () => { localStorage.setItem("theme", b.dataset.mode); setMode(b.dataset.mode); }));
+setMode(document.documentElement.dataset.theme);
 
 // ---- text helpers ------------------------------------------------------------------------------------------------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -98,10 +148,13 @@ function inr(v) {
   if (v >= 1e5) return "₹" + (v / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " lakh";
   return "₹" + Math.round(v).toLocaleString("en-IN");
 }
+const usd = (v) => (v > 0 ? "US$" + Math.round(v).toLocaleString("en-US") : "–");
 const link = (params, text) => `<a href="?${new URLSearchParams(params)}" data-nav>${esc(text)}</a>`;
 const firmLink = (key, name) => link({ f: key }, name || key);
-const buyerLink = (id, text) => link({ b: id }, text);
 const portal = (s) => (s === "gem" ? "GeM" : s ? s.replace(/^gepnic-/, "").replace(/-/g, " ") : "");
+const elec = (e) => (e || "").replace(/(\d{4})/, " $1").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const sub = (t) => (t ? `<div class="sm">${esc(t)}</div>` : "");
+const join = (...p) => p.filter(Boolean).join(", ");
 
 // The matching rule of OpenProcure etl/bidders.py name_key (keep in step with it).
 const MS = /^\s*(m\s*\/\s*s|messrs)\b[\s.,:-]*/;
@@ -120,6 +173,7 @@ function nameKey(name) {
 }
 const searchWords = (name) => [...new Set(nameWords(name).filter((x) => x.length >= 3 && !STOP.has(x) && !/^\d+$/.test(x)))];
 console.assert(nameKey("M/s. S.S. Construction Pvt. Ltd.") === "ssconstruction" && nameKey("N/A") === null, "nameKey");
+console.assert(elec("rajasthan2013") === "Rajasthan 2013", "elec");
 
 // ---- database ----------------------------------------------------------------------------------------------------
 async function q(sql, params = []) {
@@ -128,7 +182,6 @@ async function q(sql, params = []) {
   const { columns, values } = res[0];
   return values.map((v) => Object.fromEntries(columns.map((c, i) => [c, v[i]])));
 }
-
 async function open() {
   const conf = await (await fetch("db/config.json", { cache: "no-cache" })).json();
   const worker = await createDbWorker(
@@ -140,16 +193,22 @@ async function open() {
   for (const r of await q("SELECT k, v FROM meta")) META[r.k] = r.v;
   ["single_base", "single_share", "single_min", "repeat_share", "repeat_min", "count_min"].forEach((k) => (META[k] = Number(META[k])));
   META.bad_status = (META.bad_status || "").split(",");
-  $("#foot").innerHTML = `Data built on ${esc(META.built)} from tender portals (GePNIC, state portals, GeM), the MCA company register,
-    NCLT orders, contractor registers, PMGSY road works, MPLADS works and CAG reports. Public records only: no PAN, no PIN code,
-    no private person. Every sign is an indicator to check, not a finding.`;
+  $("#foot").innerHTML = `Data built on ${esc(META.built)}. Sources: tender portals (GePNIC, state portals, GeM), the MCA company
+    register, NCLT, contractor registers, PMGSY and MPLADS works, CAG, PSU and state ban lists, the World Bank, RBI, SEBI,
+    the SBI electoral bond disclosure, party contribution reports (Form 24A) and candidate affidavits (MyNeta).
+    Firms and people in public roles only: no PAN, no address, no private person. A sign is an indicator to check, not a finding.`;
 }
 
 // ---- warning signs (the rules of OpenProcure app/bidders.py, plus register signs) --------------------------------
 const sign = (title, text) => ({ title, text });
 const HIGH_TEXT = "25%";   // etl/bidders.py HIGH = 1.25
-function firmSigns(f, buyers, pairs, comps, nclt, cont) {
+const badStatus = (s) => !!s && META.bad_status.some((b) => s.toLowerCase().includes(b));
+const badContractor = (s) => /blacklist|debar|banned|suspend/i.test(s || "");
+function firmSigns(d) {
+  const { firm: f, buyers, co_bidders: pairs, companies, nclt, contractors, bans, bonds, donations, regulator } = d;
   const out = [], M = META, wins = f.wins || 0;
+  for (const b of bans) out.push(sign("On a ban list", `${b.org || b.list} lists ${b.firm} as banned from ${b.ban_from || "?"} to ${b.ban_upto || "?"}${b.reason ? ": " + b.reason : ""}.`
+    + (b.wins_during ? ` Awards to this name during the ban: ${num(b.wins_during)}${b.value_during ? ", " + inr(b.value_during) : ""}.` : "")));
   if (wins >= M.single_min && f.single_bid / wins >= M.single_share)
     out.push(sign("Many one-bid awards", `${num(f.single_bid)} of its ${num(wins)} awards (${pct(f.single_bid / wins)}) had one bid only. On all portals, ${pct(M.single_base)} of awards had one bid.`));
   if (f.low_bid >= M.count_min) out.push(sign("Awards far below the estimate", `${num(f.low_bid)} of its awards were more than 30% below the estimate.`));
@@ -158,105 +217,138 @@ function firmSigns(f, buyers, pairs, comps, nclt, cont) {
     out.push(sign("Repeat winner at a buyer", `It won ${num(b.fa)} of the ${num(b.awards)} awards of ${b.org}${b.unit ? ", " + b.unit : ""} (${pct(b.fa / b.awards)}).`));
   for (const p of pairs.slice(0, 3))
     out.push(sign("Frequent co-bidder", `It bid together with ${p.other_name || p.other} on ${num(p.n)} tenders. It won ${num(p.won)} of them, the other firm won ${num(p.other_won)}.`));
-  for (const c of comps.filter((c) => badStatus(c.status)))
-    out.push(sign("Company status", `The company register shows ${c.name} (${c.cin}) as "${c.status}". The link is a name match: check it.`));
-  if (nclt.length) out.push(sign("Insolvency tribunal cases", `${nclt.length} NCLT case${nclt.length > 1 ? "s" : ""} name a company that matches this firm by name.`));
-  for (const c of cont.filter((c) => /blacklist|debar|banned|suspend/i.test(c.status || "")))
+  if (bonds.length) {
+    const amt = bonds.reduce((s, b) => s + b.amount, 0), parties = [...new Set(bonds.map((b) => b.party).filter(Boolean))];
+    out.push(sign("Bought electoral bonds", `A buyer of this name bought ${num(bonds.reduce((s, b) => s + b.n, 0))} bonds for ${inr(amt)}${parties.length ? ", cashed by " + parties.join(", ") : ""}.`));
+  }
+  if (donations.length) {
+    const parties = [...new Set(donations.map((x) => x.party))];
+    out.push(sign("Donated to a party", `A donor of this name gave ${inr(donations.reduce((s, x) => s + x.amount, 0))} to ${parties.join(", ")} (Form 24A reports).`));
+  }
+  for (const c of companies.filter((c) => badStatus(c.status)))
+    out.push(sign("Company status", `The company register shows ${c.name} (${c.cin}) as "${c.status}".`));
+  if (nclt.length) out.push(sign("Insolvency tribunal cases", `${nclt.length} NCLT case${nclt.length > 1 ? "s" : ""} name a company that matches this firm.`));
+  for (const c of contractors.filter((c) => badContractor(c.status)))
     out.push(sign("Contractor register status", `${c.list || "A contractor list"}${c.state ? " (" + c.state + ")" : ""} shows a firm of this name as "${c.status}".`));
+  const regs = [...new Set(regulator.map((r) => r.regulator))];
+  if (regs.length) out.push(sign("Regulator orders", `${num(regulator.length)} ${regs.join(" and ")} order${regulator.length > 1 ? "s" : ""} name a company of this name.`));
   return out;
 }
-const badStatus = (s) => !!s && META.bad_status.some((b) => s.toLowerCase().includes(b));
 function buyerSigns(b, top) {
   const out = [], M = META, n = b.awards || 0, word = b.source === "gem" ? "L1 offers" : "awards";
+  const Word = word[0].toUpperCase() + word.slice(1);
   if (n >= M.single_min && b.single_bid / n >= M.single_share)
     out.push(sign("Many one-bid " + word, `${num(b.single_bid)} of its ${num(n)} ${word} (${pct(b.single_bid / n)}) had one bid only.`));
   if (b.source !== "gem")
     for (const w of top.slice(0, 3)) if (n >= M.repeat_min && w.awards / n >= M.repeat_share)
       out.push(sign("One firm wins most awards", `${w.name} won ${num(w.awards)} of its ${num(n)} awards (${pct(w.awards / n)}).`));
-  if (b.low_bid >= M.count_min) out.push(sign(`${word[0].toUpperCase() + word.slice(1)} far below the estimate`, `${num(b.low_bid)} of its ${word} were more than 30% below the estimate.`));
-  if (b.high_bid >= M.count_min) out.push(sign(`${word[0].toUpperCase() + word.slice(1)} above the estimate`, `${num(b.high_bid)} of its ${word} were more than ${HIGH_TEXT} above the estimate.`));
+  if (b.low_bid >= M.count_min) out.push(sign(`${Word} far below the estimate`, `${num(b.low_bid)} of its ${word} were more than 30% below the estimate.`));
+  if (b.high_bid >= M.count_min) out.push(sign(`${Word} above the estimate`, `${num(b.high_bid)} of its ${word} were more than ${HIGH_TEXT} above the estimate.`));
   return out;
 }
 const signsHtml = (signs) => `<h3>Warning signs</h3>` + (signs.length
   ? signs.map((s) => `<div class="sign"><b>${esc(s.title)}.</b> ${esc(s.text)}</div>`).join("") +
-    `<p class="muted small">A sign is an indicator for a closer look, not proof of wrongdoing.</p>`
-  : `<p class="muted">No sign from the rules on this record.</p>`);
+    `<p class="note">A sign is an indicator for a closer look, not proof of wrongdoing. Matches across sources are by name: check each one.</p>`
+  : `<p class="note">No sign from the rules on this record.</p>`);
 
 // ---- tables ------------------------------------------------------------------------------------------------------
 function table(rows, cols) {
   if (!rows.length) return "";
+  const cls = (c) => (c.n ? ' class="n"' : c.d ? ' class="d"' : "");
   return `<div class="scroll"><table><thead><tr>${cols.map((c) => `<th${c.n ? ' class="n"' : ""}>${esc(c.h)}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map((r) => `<tr>${cols.map((c) => `<td${c.n ? ' class="n"' : c.d ? ' class="d"' : ""}>${c.f(r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+    rows.map((r) => `<tr>${cols.map((c) => `<td${cls(c)}>${c.f(r)}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
 }
-const section = (title, body, note = "") => (body ? `<h3>${esc(title)}</h3>${note ? `<p class="muted small">${note}</p>` : ""}${body}` : "");
+const section = (title, body, note = "") => (body ? `<h3>${esc(title)}</h3>${note ? `<p class="note">${note}</p>` : ""}${body}` : "");
 const facts = (items) => `<div class="facts">${items.filter(Boolean).map(([v, k]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join("")}</div>`;
+const kicker = (deva, text) => `<p class="kicker"><span class="hi" lang="hi">${esc(deva)}</span><span>${esc(text)}</span></p>`;
 
-let current = null;   // the data of the open profile, for the JSON download
-function downloadButton(name) {
-  return `<button class="plain" type="button" id="dl" data-name="${esc(name)}">Download as JSON</button>`;
+let current = null;   // the data of the open page, for the JSON download
+const downloadButton = (name) => `<button class="tool" type="button" id="dl" data-name="${esc(name)}">Download as JSON</button>`;
+const inList = (xs) => `(${xs.map(() => "?").join(",")})`;
+async function firmKeys(keys) {   // which of these name keys are tender firms (for links)
+  const ks = [...new Set(keys.filter(Boolean))];
+  return ks.length ? new Set((await q(`SELECT key FROM firms WHERE key IN ${inList(ks)}`, ks)).map((r) => r.key)) : new Set();
 }
+const maybeFirm = (known, key, name) => (known.has(key) ? firmLink(key, name) : esc(name));
 
-// ---- views -------------------------------------------------------------------------------------------------------
+// ---- firms -------------------------------------------------------------------------------------------------------
+async function wordSearch(text, fetchSql) {
+  // shortcut: the longest word drives the search (its 300 biggest rows), the other words filter the names;
+  // a row outside those 300 is missed for a common word. Upgrade: an FTS5 table, if the file may grow.
+  const words = searchWords(text);
+  if (!words.length) return [];
+  const drive = [...words].sort((a, b) => b.length - a.length)[0], rest = words.filter((w) => w !== drive);
+  const rows = await q(fetchSql, [drive]);
+  return rows.filter((r) => rest.every((w) => r.name.toLowerCase().includes(w)));
+}
 async function firmSearch(text) {
-  const words = searchWords(text), key = nameKey(text);
+  const key = nameKey(text);
   let rows = key ? await q("SELECT * FROM firms WHERE key = ?", [key]) : [];
-  if (words.length) {
-    // shortcut: the longest word drives the search (its 300 biggest firms), the other words filter the names;
-    // a firm outside that 300 is missed for a common word. Upgrade: an FTS5 table, if the file may grow.
-    const drive = [...words].sort((a, b) => b.length - a.length)[0];
-    const more = await q(`SELECT f.* FROM (SELECT key FROM firm_words WHERE word = ? ORDER BY score DESC LIMIT 300) w
-                          JOIN firms f USING (key)`, [drive]);
-    const rest = words.filter((w) => w !== drive);
-    rows = rows.concat(more.filter((f) => f.key !== key && rest.every((w) => f.name.toLowerCase().includes(w))));
-  }
+  rows = rows.concat((await wordSearch(text, `SELECT f.* FROM (SELECT key FROM firm_words WHERE word = ? ORDER BY score DESC LIMIT 300) w
+    JOIN firms f USING (key)`)).filter((f) => f.key !== key));
   status.textContent = rows.length ? `${rows.length} firm${rows.length > 1 ? "s" : ""} for "${text}". Biggest first.` : `No firm matches "${text}". Try one distinct word of the name.`;
   view.innerHTML = table(rows.slice(0, 100), [
     { h: "Firm", f: (r) => firmLink(r.key, r.name) },
     { h: "Awards", n: 1, f: (r) => num(r.wins) },
     { h: "Value", n: 1, f: (r) => inr(r.value) },
     { h: "GeM L1", n: 1, f: (r) => num(r.gem_l1) },
-    { h: "Last award", f: (r) => esc(r.last_on || "–") },
+    { h: "Last award", d: 1, f: (r) => esc(r.last_on || "–") },
   ]);
 }
 
 async function firm(key) {
   const [f] = await q("SELECT * FROM firms WHERE key = ?", [key]);
   if (!f) { status.textContent = "No firm with this key."; view.innerHTML = ""; return; }
-  const [names, buyers, pairs, awards, comps, cont, roads, mp] = await Promise.all([
-    q("SELECT name FROM firm_names WHERE key = ?", [key]),
-    q(`SELECT b.*, fb.awards AS fa, fb.value AS fv, fb.single_bid AS fs FROM firm_buyers fb JOIN buyers b ON b.id = fb.buyer
-       WHERE fb.key = ?`, [key]),
-    q("SELECT * FROM cobids WHERE key = ? ORDER BY rank", [key]),
-    q("SELECT * FROM awards WHERE key = ? ORDER BY day DESC", [key]),
-    q("SELECT * FROM companies WHERE key = ?", [key]),
-    q("SELECT * FROM contractors WHERE key = ?", [key]),
-    q("SELECT * FROM roads WHERE key = ?", [key]),
-    q("SELECT * FROM mplads WHERE key = ? ORDER BY sanctioned_on DESC", [key]),
+  const by = (sql) => q(sql, [key]);
+  const [names, buyers, pairs, awards, companies, contractors, roads, mplads, bans, bonds, donations, wbank, regulator] = await Promise.all([
+    by("SELECT name FROM firm_names WHERE key = ?"),
+    by(`SELECT b.*, fb.awards AS fa, fb.value AS fv FROM firm_buyers fb JOIN buyers b ON b.id = fb.buyer WHERE fb.key = ?`),
+    by("SELECT * FROM cobids WHERE key = ? ORDER BY rank"),
+    by("SELECT * FROM awards WHERE key = ? ORDER BY day DESC"),
+    by("SELECT * FROM companies WHERE key = ?"),
+    by("SELECT * FROM contractors WHERE key = ?"),
+    by("SELECT * FROM roads WHERE key = ?"),
+    by("SELECT * FROM mplads WHERE key = ? ORDER BY sanctioned_on DESC"),
+    by("SELECT * FROM bans WHERE key = ? ORDER BY ban_from DESC"),
+    by("SELECT * FROM bonds WHERE key = ? ORDER BY amount DESC"),
+    by("SELECT * FROM donations WHERE key = ? ORDER BY fy DESC"),
+    by("SELECT * FROM wbank WHERE key = ? ORDER BY signed DESC"),
+    by("SELECT * FROM regulator WHERE key = ? ORDER BY day DESC"),
   ]);
   buyers.sort((a, b) => b.fa - a.fa || b.fv - a.fv);
-  const cins = comps.map((c) => c.cin);
-  const nclt = cins.length ? await q(`SELECT * FROM nclt WHERE cin IN (${cins.map(() => "?").join(",")}) ORDER BY last_day DESC`, cins) : [];
-  current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies: comps, nclt, contractors: cont, road_works: roads, mplads_works: mp };
-  const signs = firmSigns(f, buyers, pairs, comps, nclt, cont);
-  current.signs = signs;
+  const cins = companies.map((c) => c.cin);
+  const nclt = cins.length ? await q(`SELECT * FROM nclt WHERE cin IN ${inList(cins)} ORDER BY last_day DESC`, cins) : [];
+  current = { firm: f, names: names.map((r) => r.name), buyers, co_bidders: pairs, newest_awards: awards, companies, nclt, contractors,
+    road_works: roads, mplads_works: mplads, bans, bonds, donations, world_bank_contracts: wbank, regulator };
+  current.signs = firmSigns(current);
   status.textContent = "";
   document.title = `${f.name}: S1D Investigate`;
+  const partyLink = (p) => (p ? link({ p }, p) : "not matched");
   view.innerHTML = `
+    ${kicker("फ़र्म", "A firm in public procurement")}
     <h2>${esc(f.name)}</h2>
-    ${names.length ? `<ul class="names" aria-label="Other spellings">${names.filter((n) => n.name !== f.name).map((n) => `<li>${esc(n.name)}</li>`).join("")}</ul>` : ""}
+    ${names.length > 1 ? `<ul class="names" aria-label="Other spellings">${names.filter((n) => n.name !== f.name).map((n) => `<li>${esc(n.name)}</li>`).join("")}</ul>` : ""}
     ${facts([[num(f.wins), "awards"], [inr(f.value), "awarded value"], [num(f.single_bid), "awards with one bid"],
              [num(f.buyers), "buyers"], [num(f.gem_l1), "GeM bids as L1"], [esc(f.first_on || "–"), "first award"], [esc(f.last_on || "–"), "last award"]])}
-    <p class="note">Records are grouped by firm name. Two firms with the same name show as one, so a common name such as
-      "Shiv Construction" can mix several firms. Register matches below are name matches too ("candidate").</p>
+    <p class="note">Records are grouped by firm name. Two firms with the same name show as one, so a common name can mix
+      several firms. Each register below is matched by name too: a candidate link.</p>
     ${downloadButton(key)}
-    ${signsHtml(signs)}
+    ${signsHtml(current.signs)}
+    ${section("Ban and debarment lists", table(bans, [
+      { h: "List", f: (r) => esc(r.org || r.list) + sub(r.list) },
+      { h: "Name on the list", f: (r) => esc(r.firm) },
+      { h: "From", d: 1, f: (r) => esc(r.ban_from || "–") },
+      { h: "To", d: 1, f: (r) => esc(r.ban_upto || "–") },
+      { h: "Reason", f: (r) => esc(r.reason || "–") },
+      { h: "Awards in ban", n: 1, f: (r) => num(r.wins_during) },
+    ]), "PSU, state medical corporation and World Bank lists.")}
     ${section("Buyers", table(buyers.slice(0, 20), [
-      { h: "Buyer", f: (r) => buyerLink(r.id, r.org) + (r.unit ? `<div class="muted small">${esc(r.unit)}</div>` : "") },
+      { h: "Buyer", f: (r) => link({ b: r.id }, r.org) + sub(r.unit) },
       { h: "Portal", f: (r) => esc(portal(r.source)) },
       { h: "Its awards", n: 1, f: (r) => num(r.fa) },
       { h: "Share", n: 1, f: (r) => (r.awards ? pct(r.fa / r.awards) : "–") },
       { h: "Value", n: 1, f: (r) => inr(r.fv) },
-    ]), buyers.length > 20 ? `The 20 biggest of ${num(buyers.length)}. Share: its awards out of all awards of that buyer. On GeM: L1 offers.` : "Share: its awards out of all awards of that buyer. On GeM: L1 offers.")}
+    ]), (buyers.length > 20 ? `The 20 biggest of ${num(buyers.length)}. ` : "") + "Share: its awards out of all awards of that buyer. On GeM: L1 offers.")}
     ${section("Firms that bid on the same tenders", table(pairs, [
       { h: "Firm", f: (r) => firmLink(r.other, r.other_name) },
       { h: "Tenders together", n: 1, f: (r) => num(r.n) },
@@ -265,59 +357,84 @@ async function firm(key) {
     ]), "From the bid lists of the GePNIC portals.")}
     ${section("Newest awards", table(awards, [
       { h: "Date", d: 1, f: (r) => esc(r.day || "–") },
-      { h: "Tender", f: (r) => esc(r.title || r.tender_id) + `<div class="muted small">${esc(r.org || "")} · ${esc(portal(r.source))} ${esc(r.tender_id)}</div>` },
+      { h: "Tender", f: (r) => esc(r.title || r.tender_id) + sub(`${r.org || ""} · ${portal(r.source)} ${r.tender_id}`) },
       { h: "Bids", n: 1, f: (r) => num(r.bids) },
       { h: "Estimate", n: 1, f: (r) => inr(r.estimate) },
       { h: "Award", n: 1, f: (r) => inr(r.value) },
     ]), "The five newest, not GeM. The full list is in OpenProcure.")}
-    ${section("Company register (MCA)", table(comps, [
-      { h: "Company", f: (r) => esc(r.name) + `<div class="muted small">${esc(r.cin)}</div>` },
+    ${section("Electoral bonds", table(bonds, [
+      { h: "Buyer", f: (r) => esc(r.name) },
+      { h: "Cashed by", f: (r) => partyLink(r.party) },
+      { h: "Bonds", n: 1, f: (r) => num(r.n) },
+      { h: "Value", n: 1, f: (r) => inr(r.amount) },
+      { h: "Dates", d: 1, f: (r) => esc(r.first_on === r.last_on ? r.first_on : `${r.first_on} to ${r.last_on}`) },
+    ]), "SBI disclosure of March 2024. Company buyers only, joined to the party by the bond number.")}
+    ${section("Party donations (Form 24A)", table(donations, [
+      { h: "Donor", f: (r) => esc(r.name) },
+      { h: "Party", f: (r) => link({ p: r.party }, r.party) },
+      { h: "Year", d: 1, f: (r) => esc(r.fy || "–") },
+      { h: "Value", n: 1, f: (r) => inr(r.amount) },
+    ]), "Donations over ₹20,000 that parties report. Organisations only.")}
+    ${section("Company register (MCA)", table(companies, [
+      { h: "Company", f: (r) => esc(r.name) + sub(r.cin) },
       { h: "Status", f: (r) => `<span class="tag${badStatus(r.status) ? " bad" : ""}">${esc(r.status || "–")}</span>` },
       { h: "Match", f: (r) => esc(r.strength || "candidate") },
-    ]), "Linked by name: a candidate, not a certain link.")}
+    ]))}
     ${section("Insolvency tribunal (NCLT)", table(nclt, [
       { h: "Company", f: (r) => esc(r.name) },
       { h: "Role", f: (r) => esc(r.role || "–") },
-      { h: "Bench", f: (r) => esc([r.tribunal, r.bench].filter(Boolean).join(", ")) },
+      { h: "Bench", f: (r) => esc(join(r.tribunal, r.bench)) },
       { h: "Orders", n: 1, f: (r) => num(r.orders) },
-      { h: "Dates", f: (r) => esc((r.first_day || "") + " to " + (r.last_day || "")) },
+      { h: "Dates", d: 1, f: (r) => esc((r.first_day || "") + " to " + (r.last_day || "")) },
       { h: "Case", f: (r) => esc(r.case_text || "") },
     ]))}
-    ${section("Contractor registers", table(cont, [
+    ${section("Regulator orders (RBI, SEBI)", table(regulator, [
+      { h: "Date", d: 1, f: (r) => esc(r.day || "–") },
+      { h: "Order", f: (r) => (r.url ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.title)}</a>` : esc(r.title)) + sub(r.regulator) },
+      { h: "Penalty", n: 1, f: (r) => inr(r.amount) },
+    ]), "RBI penalties by entity name. SEBI orders by the company in the words \"in the matter of\".")}
+    ${section("Contractor registers", table(contractors, [
       { h: "Name", f: (r) => esc(r.name) },
-      { h: "List", f: (r) => esc([r.list, r.class].filter(Boolean).join(", ")) },
-      { h: "Place", f: (r) => esc([r.district, r.state].filter(Boolean).join(", ")) },
-      { h: "Status", f: (r) => `<span class="tag${/blacklist|debar|banned|suspend/i.test(r.status || "") ? " bad" : ""}">${esc(r.status || "–")}</span>` },
-      { h: "Valid to", f: (r) => esc(r.valid_upto || "–") },
-    ]), "State PWD and PMGSY contractor lists. Matched by name.")}
+      { h: "List", f: (r) => esc(join(r.list, r.class)) },
+      { h: "Place", f: (r) => esc(join(r.district, r.state)) },
+      { h: "Status", f: (r) => `<span class="tag${badContractor(r.status) ? " bad" : ""}">${esc(r.status || "–")}</span>` },
+      { h: "Valid to", d: 1, f: (r) => esc(r.valid_upto || "–") },
+    ]), "State PWD and PMGSY contractor lists.")}
+    ${section("World Bank financed contracts", table(wbank, [
+      { h: "Project", f: (r) => esc(r.project) + sub(r.method) },
+      { h: "Signed", d: 1, f: (r) => esc(r.signed || "–") },
+      { h: "Value", n: 1, f: (r) => usd(r.amount_usd) },
+    ]), "Contracts in India that the World Bank publishes. At most 20.")}
     ${section("Rural road works (PMGSY and state)", table(roads, [
-      { h: "Road", f: (r) => esc(r.road) + `<div class="muted small">${esc([r.block, r.district, r.state].filter(Boolean).join(", "))}</div>` },
-      { h: "Scheme", f: (r) => esc([r.scheme, r.year].filter(Boolean).join(", ")) },
+      { h: "Road", f: (r) => esc(r.road) + sub(join(r.block, r.district, r.state)) },
+      { h: "Scheme", f: (r) => esc(join(r.scheme, r.year)) },
       { h: "Cost", n: 1, f: (r) => inr(r.cost) },
       { h: "Spent", n: 1, f: (r) => inr(r.spent) },
       { h: "Status", f: (r) => esc(r.status || "–") },
-    ]), "At most 20 works. Matched by contractor name.")}
-    ${section("MP local area works (MPLADS)", table(mp, [
-      { h: "Work", f: (r) => esc(r.work) + `<div class="muted small">${esc(r.agency || "")}</div>` },
-      { h: "MP", f: (r) => esc(r.mp) + `<div class="muted small">${esc([r.constituency, r.state].filter(Boolean).join(", "))}</div>` },
+    ]), "At most 20 works.")}
+    ${section("MP local area works (MPLADS)", table(mplads, [
+      { h: "Work", f: (r) => esc(r.work) + sub(r.agency) },
+      { h: "MP", f: (r) => esc(r.mp) + sub(join(r.constituency, r.state)) },
       { h: "Sanctioned", n: 1, f: (r) => inr(r.sanctioned) },
       { h: "Date", d: 1, f: (r) => esc(r.sanctioned_on || "–") },
     ]), "Works that name this firm as a vendor. At most 20.")}`;
 }
 
+// ---- buyers ------------------------------------------------------------------------------------------------------
+const GENERIC = new Set(["india", "indian", "national", "authority", "limited", "corporation", "department", "government",
+  "state", "office", "board", "division", "circle", "public", "development", "head", "headquarters", "ministry", "council"]);
 async function buyerSearch(text) {
   const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
   const rows = await q(`SELECT * FROM buyers WHERE org LIKE ? OR unit LIKE ? ORDER BY awards DESC LIMIT 100`, [like, like]);
   status.textContent = rows.length ? `${rows.length}${rows.length === 100 ? "+" : ""} buyers for "${text}". Most awards first.` : `No buyer matches "${text}".`;
   view.innerHTML = table(rows, [
-    { h: "Buyer", f: (r) => buyerLink(r.id, r.org) + (r.unit ? `<div class="muted small">${esc(r.unit)}</div>` : "") },
+    { h: "Buyer", f: (r) => link({ b: r.id }, r.org) + sub(r.unit) },
     { h: "Portal", f: (r) => esc(portal(r.source)) },
     { h: "Awards", n: 1, f: (r) => num(r.awards) },
     { h: "Value", n: 1, f: (r) => inr(r.value) },
     { h: "Firms", n: 1, f: (r) => num(r.winners) },
   ]);
 }
-
 async function buyer(id) {
   const [b] = await q("SELECT * FROM buyers WHERE id = ?", [Number(id)]);
   if (!b) { status.textContent = "No buyer with this number."; view.innerHTML = ""; return; }
@@ -329,34 +446,144 @@ async function buyer(id) {
   const cag = w.length ? await q(`SELECT * FROM cag WHERE ${w.map(() => "title LIKE ?").join(" AND ")} LIMIT 10`, w.map((x) => `%${x}%`)) : [];
   const signs = buyerSigns(b, top);
   current = { buyer: b, top_winners: top, other_offices: offices, cag_reports: cag, signs };
-  const word = b.source === "gem" ? "L1 offers" : "awards";
+  const word = b.source === "gem" ? "L1 offers" : "awards", Word = word[0].toUpperCase() + word.slice(1);
   status.textContent = "";
   document.title = `${b.org}: S1D Investigate`;
   view.innerHTML = `
+    ${kicker("ख़रीदार", "A government buyer")}
     <h2>${esc(b.org)}</h2>
-    <p class="muted">${esc(b.unit || "")}${b.unit ? " · " : ""}${esc(portal(b.source))}</p>
+    <p class="sub">${esc(join(b.unit, portal(b.source)))}</p>
     ${facts([[num(b.awards), word], [inr(b.value), "value"], [num(b.single_bid), word + " with one bid"], [num(b.winners), "firms"]])}
     ${downloadButton("buyer-" + b.id)}
     ${signsHtml(signs)}
     ${section("Firms that win here", table(top, [
       { h: "Firm", f: (r) => firmLink(r.key, r.name) },
-      { h: word[0].toUpperCase() + word.slice(1), n: 1, f: (r) => num(r.awards) },
+      { h: Word, n: 1, f: (r) => num(r.awards) },
       { h: "Share", n: 1, f: (r) => (b.awards ? pct(r.awards / b.awards) : "–") },
       { h: "Value", n: 1, f: (r) => inr(r.value) },
       { h: "One bid", n: 1, f: (r) => num(r.single_bid) },
     ]), "The 20 biggest.")}
     ${section("Other offices of this organisation", table(offices, [
-      { h: "Office", f: (r) => buyerLink(r.id, r.unit || "(no office named)") },
+      { h: "Office", f: (r) => link({ b: r.id }, r.unit || "(no office named)") },
       { h: "Portal", f: (r) => esc(portal(r.source)) },
-      { h: word[0].toUpperCase() + word.slice(1), n: 1, f: (r) => num(r.awards) },
+      { h: Word, n: 1, f: (r) => num(r.awards) },
       { h: "Value", n: 1, f: (r) => inr(r.value) },
     ]))}
     ${section("CAG audit reports with these words", cagTable(cag), w.length ? `Title contains: ${w.map(esc).join(", ")}. A word match, not a certain link.` : "")}`;
 }
 
-// Words too common in buyer names to find their audit reports.
-const GENERIC = new Set(["india", "indian", "national", "authority", "limited", "corporation", "department", "government",
-  "state", "office", "board", "division", "circle", "public", "development", "head", "headquarters", "ministry", "council"]);
+// ---- candidates (ECI elections, MyNeta affidavits) ---------------------------------------------------------------
+const candCols = (showSeat) => [
+  { h: "Candidate", f: (r) => link({ k: r.id }, r.name) + (r.won ? ` <span class="tag">won</span>` : "") },
+  { h: "Party", f: (r) => esc(r.party || "–") },
+  showSeat && { h: "Seat", f: (r) => link({ s: r.election + "|" + r.seat }, r.seat) + sub(elec(r.election)) },
+  { h: "Assets", n: 1, f: (r) => inr(r.assets) },
+  { h: "Liabilities", n: 1, f: (r) => inr(r.liabilities) },
+  { h: "Criminal cases", n: 1, f: (r) => num(r.cases) },
+].filter(Boolean);
+async function candSearch(text) {
+  const rows = await wordSearch(text, `SELECT c.* FROM (SELECT id FROM cand_words WHERE word = ? LIMIT 300) w JOIN candidates c USING (id)`);
+  rows.sort((a, b) => b.won - a.won || (b.assets || 0) - (a.assets || 0));
+  current = { candidates: rows };
+  status.textContent = rows.length ? `${rows.length} candidacies for "${text}". Winners first.` : `No candidate matches "${text}".`;
+  view.innerHTML = table(rows.slice(0, 100), candCols(true)) +
+    (rows.length ? `<p class="note">One row per election. The same name in two rows can be two people.</p>` : "");
+}
+async function candidate(id) {
+  const [c] = await q("SELECT * FROM candidates WHERE id = ?", [Number(id)]);
+  if (!c) { status.textContent = "No candidate with this number."; view.innerHTML = ""; return; }
+  const ws = searchWords(c.name).sort((a, b) => b.length - a.length);
+  const same = ws.length ? (await q(`SELECT c.* FROM cand_words w JOIN candidates c USING (id) WHERE w.word = ? AND c.id <> ?`, [ws[0], c.id]))
+    .filter((r) => r.name.toLowerCase() === c.name.toLowerCase()) : [];
+  current = { candidate: c, same_name: same };
+  status.textContent = "";
+  document.title = `${c.name}: S1D Investigate`;
+  view.innerHTML = `
+    ${kicker("प्रत्याशी", "An election candidate")}
+    <h2>${esc(c.name)}</h2>
+    <p class="sub">${esc(join(c.party, c.seat, elec(c.election)))}${c.won ? " · won" : ""}</p>
+    ${facts([[inr(c.assets), "assets declared"], [inr(c.liabilities), "liabilities declared"], [num(c.cases), "criminal cases declared"], [esc(c.education || "–"), "education"]])}
+    <p class="note">From the sworn affidavit that the candidate filed with the Election Commission, as MyNeta (ADR) publishes it.
+      A declared case is not a conviction.</p>
+    ${downloadButton("candidate-" + c.id)}
+    <p>${link({ s: c.election + "|" + c.seat }, "All candidates of this seat in this election")}</p>
+    ${section("Other elections with the same name", table(same, candCols(true)), "A name match: it can be another person.")}`;
+}
+async function seat(key) {
+  const [e, s] = key.split("|");
+  const rows = await q("SELECT * FROM candidates WHERE election = ? AND seat = ? ORDER BY won DESC, assets DESC", [e, s]);
+  current = { election: e, seat: s, candidates: rows };
+  status.textContent = "";
+  document.title = `${s}, ${elec(e)}: S1D Investigate`;
+  view.innerHTML = `${kicker("निर्वाचन क्षेत्र", "A seat in one election")}<h2>${esc(s)}</h2><p class="sub">${esc(elec(e))}</p>
+    ${downloadButton("seat-" + s)}${section("Candidates", table(rows, candCols(false)))}`;
+}
+
+// ---- parties: electoral bonds and donations ----------------------------------------------------------------------
+async function partySearch(text) {
+  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const rows = await q(`SELECT party, sum(bonds) AS bonds, sum(donations) AS donations FROM (
+      SELECT party, sum(amount) AS bonds, 0 AS donations FROM bonds WHERE party LIKE ? GROUP BY party
+      UNION ALL SELECT party, 0, sum(amount) FROM donations WHERE party LIKE ? GROUP BY party)
+    GROUP BY party COLLATE NOCASE ORDER BY bonds + donations DESC LIMIT 100`, [like, like]);
+  current = { parties: rows };
+  status.textContent = rows.length ? `${rows.length} parties for "${text}".` : `No party matches "${text}".`;
+  view.innerHTML = table(rows, [
+    { h: "Party", f: (r) => link({ p: r.party }, r.party) },
+    { h: "Bonds cashed (companies)", n: 1, f: (r) => inr(r.bonds) },
+    { h: "Donations (organisations)", n: 1, f: (r) => inr(r.donations) },
+  ]);
+}
+async function party(name) {
+  const [bonds, donors] = await Promise.all([
+    q(`SELECT key, name, sum(n) AS n, sum(amount) AS amount, min(first_on) AS first_on, max(last_on) AS last_on FROM bonds
+       WHERE party = ? COLLATE NOCASE GROUP BY key ORDER BY amount DESC LIMIT 50`, [name]),
+    q(`SELECT key, name, sum(n) AS n, sum(amount) AS amount, min(fy) AS first_fy, max(fy) AS last_fy FROM donations
+       WHERE party = ? COLLATE NOCASE GROUP BY key ORDER BY amount DESC LIMIT 50`, [name]),
+  ]);
+  const known = await firmKeys([...bonds, ...donors].map((r) => r.key));
+  current = { party: name, bond_buyers: bonds, donors };
+  status.textContent = "";
+  document.title = `${name}: S1D Investigate`;
+  view.innerHTML = `
+    ${kicker("राजनीतिक दल", "A political party")}
+    <h2>${esc(name)}</h2>
+    ${facts([[inr(bonds.reduce((s, r) => s + r.amount, 0)), "bonds from the top 50 company buyers"],
+             [inr(donors.reduce((s, r) => s + r.amount, 0)), "donations from the top 50 organisations"],
+             [num(known.size), "of these names also won tenders"]])}
+    <p class="note">A name with a link also won public tenders (a name match). Giving money to a party is legal;
+      a donor that also wins contracts is an indicator to check, not a finding.</p>
+    ${downloadButton("party")}
+    ${section("Companies that bought bonds this party cashed", table(bonds, [
+      { h: "Company", f: (r) => maybeFirm(known, r.key, r.name) },
+      { h: "Bonds", n: 1, f: (r) => num(r.n) },
+      { h: "Value", n: 1, f: (r) => inr(r.amount) },
+      { h: "Dates", d: 1, f: (r) => esc(r.first_on === r.last_on ? r.first_on : `${r.first_on} to ${r.last_on}`) },
+    ]), "The 50 biggest. SBI disclosure of March 2024.")}
+    ${section("Organisations that donated (Form 24A)", table(donors, [
+      { h: "Donor", f: (r) => maybeFirm(known, r.key, r.name) },
+      { h: "Gifts", n: 1, f: (r) => num(r.n) },
+      { h: "Value", n: 1, f: (r) => inr(r.amount) },
+      { h: "Years", d: 1, f: (r) => esc(r.first_fy === r.last_fy ? r.first_fy : `${r.first_fy} to ${r.last_fy}`) },
+    ]), "The 50 biggest.")}`;
+}
+
+// ---- ban lists and CAG -------------------------------------------------------------------------------------------
+async function banSearch(text) {
+  const like = "%" + text.trim().replace(/[%_]/g, "") + "%";
+  const rows = await q(`SELECT * FROM bans WHERE firm LIKE ? OR org LIKE ? OR list LIKE ? ORDER BY ban_from DESC LIMIT 200`, [like, like, like]);
+  const known = await firmKeys(rows.map((r) => r.key));
+  current = { bans: rows };
+  status.textContent = rows.length ? `${rows.length}${rows.length === 200 ? "+" : ""} ban list entries for "${text}". Newest first.` : `No ban list entry matches "${text}".`;
+  view.innerHTML = table(rows, [
+    { h: "Firm", f: (r) => maybeFirm(known, r.key, r.firm) },
+    { h: "List", f: (r) => esc(r.org || r.list) },
+    { h: "From", d: 1, f: (r) => esc(r.ban_from || "–") },
+    { h: "To", d: 1, f: (r) => esc(r.ban_upto || "–") },
+    { h: "Reason", f: (r) => esc(r.reason || "–") },
+    { h: "Awards in ban", n: 1, f: (r) => num(r.wins_during) },
+  ]) + (rows.length ? `<p class="note">A linked name also won public tenders (a name match).</p>` : "");
+}
 function dedupe(rows) {   // the CAG list has a page and a PDF row per report: keep one, the one with a link
   const seen = new Map();
   for (const r of rows) { const k = r.title.toLowerCase().replace(/\W+/g, ""); if (!seen.has(k) || (!seen.get(k).url && r.url)) seen.set(k, r); }
@@ -364,9 +591,8 @@ function dedupe(rows) {   // the CAG list has a page and a PDF row per report: k
 }
 const cagTable = (rows) => table(dedupe(rows), [
   { h: "Report", f: (r) => (r.url ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.title)}</a>` : esc(r.title)) },
-  { h: "Sector", f: (r) => esc([r.type, r.sector].filter(Boolean).join(", ")) },
+  { h: "Sector", f: (r) => esc(join(r.type, r.sector)) },
 ]);
-
 async function cagSearch(text) {
   const w = text.toLowerCase().split(/\s+/).filter((x) => x.length >= 3).slice(0, 4);
   if (!w.length) { status.textContent = "Type a word of 3 letters or more."; return; }
@@ -376,25 +602,40 @@ async function cagSearch(text) {
   view.innerHTML = cagTable(rows);
 }
 
+// ---- start page --------------------------------------------------------------------------------------------------
 function intro() {
   current = null;
   status.textContent = "";
-  view.innerHTML = `<div class="intro">
-    <p>Look up a firm or a government buyer in the public procurement records. Each profile joins:</p>
-    <ul>
-      <li>tender awards and bids on the GePNIC and state portals, and GeM L1 offers;</li>
-      <li>the buyers of a firm, its share of their awards, and the firms that bid on the same tenders;</li>
-      <li>company register status and insolvency tribunal (NCLT) cases;</li>
-      <li>contractor registers, rural road works and MP local area (MPLADS) works;</li>
-      <li>CAG audit reports about the buyer.</li>
+  document.title = "S1D Investigate: follow public money in India";
+  const c = (k) => (META[k] ? num(Number(META[k])) : null);
+  view.innerHTML = `
+    ${kicker("सार्वजनिक धन की जाँच", "S1D Investigate · s1d labs")}
+    <h1 class="big">Follow public money from the tender to the firm to the party.</h1>
+    <p class="lede">One search joins the records that India publishes in many places: who won the contract, who else bid,
+      which list banned the firm, which party cashed its electoral bonds, and what the candidates declared.</p>
+    <div class="counts">
+      ${[["n_firms", "firms that bid or won"], ["n_buyers", "government buyers"], ["n_bans", "ban list entries"], ["n_candidates", "candidacies"]]
+        .filter(([k]) => c(k)).map(([k, t]) => `<div><b>${c(k)}</b><span>${t}</span></div>`).join("")}
+    </div>
+    <h3>What each search finds</h3>
+    <ul class="scopes">
+      <li><b>Firms:</b> awards, buyers, co-bidders, ban lists, electoral bonds, party donations, company status, NCLT, RBI and SEBI orders, World Bank contracts, contractor registers, road and MPLADS works.</li>
+      <li><b>Buyers:</b> awards, one-bid awards, the firms that win, other offices, CAG audits.</li>
+      <li><b>Candidates:</b> the assets, liabilities and criminal cases that each candidate declared, and every candidate of a seat.</li>
+      <li><b>Parties:</b> the companies that bought the bonds it cashed and the organisations that donated, with the ones that also won tenders.</li>
+      <li><b>Ban lists:</b> PSU, state medical corporation and World Bank debarments, with awards during the ban.</li>
+      <li><b>CAG reports:</b> audit reports by title words.</li>
     </ul>
-    <p class="muted">The data is one file on this site. Your browser reads only the parts it needs.
-      Firms are matched across sources by name, so each link is a candidate to check.</p></div>`;
+    <p class="note">The data is one file on this site. Your browser reads only the parts it needs. Sources are matched by name,
+      so each link is a candidate to check.</p>`;
 }
 
 // ---- routing -----------------------------------------------------------------------------------------------------
-const placeholders = { f: "Firm name, for example: dilip buildcon", b: "Buyer or office, for example: public works", c: "Report words, for example: highways" };
+const placeholders = { f: "Firm name, for example: dilip buildcon", b: "Buyer or office, for example: public works",
+  k: "Candidate name", p: "Party name, for example: samithi", x: "Firm or list, for example: bhel", c: "Report words, for example: highways" };
+const search = { f: firmSearch, b: buyerSearch, k: candSearch, p: partySearch, x: banSearch, c: cagSearch };
 $("#mode").addEventListener("change", (e) => ($("#q").placeholder = placeholders[e.target.value]));
+$("#q").placeholder = placeholders.f;
 
 async function route() {
   const p = new URLSearchParams(location.search);
@@ -402,20 +643,20 @@ async function route() {
   try {
     if (p.get("f")) await firm(p.get("f"));
     else if (p.get("b")) await buyer(p.get("b"));
+    else if (p.get("k")) await candidate(p.get("k"));
+    else if (p.get("s")) await seat(p.get("s"));
+    else if (p.get("p")) await party(p.get("p"));
     else if (p.get("q")) {
-      const mode = p.get("m") || "f", text = p.get("q");
+      const mode = search[p.get("m")] ? p.get("m") : "f", text = p.get("q");
       $("#mode").value = mode; $("#q").value = text; $("#q").placeholder = placeholders[mode];
       status.textContent = "Searching…";
-      await ({ f: firmSearch, b: buyerSearch, c: cagSearch }[mode] || firmSearch)(text);
+      await search[mode](text);
     } else intro();
   } catch (e) {
     status.innerHTML = `<span class="err">The query failed: ${esc(e.message || e)}. Reload the page and try again.</span>`;
   }
 }
-function go(params) {
-  history.pushState(null, "", "?" + new URLSearchParams(params));
-  route();
-}
+function go(params) { history.pushState(null, "", "?" + new URLSearchParams(params)); route(); }
 $("#search").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("#q").value.trim();
@@ -425,9 +666,9 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(Object.fromEntries(new URL(a.href).searchParams)); }
   if (e.target.id === "dl" && current) {
-    const blob = new Blob([JSON.stringify(current, null, 2)], { type: "application/json" });
-    const u = URL.createObjectURL(blob), x = Object.assign(document.createElement("a"), { href: u, download: e.target.dataset.name + ".json" });
-    x.click(); URL.revokeObjectURL(u);
+    const u = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: u, download: e.target.dataset.name + ".json" }).click();
+    URL.revokeObjectURL(u);
   }
 });
 window.addEventListener("popstate", route);
